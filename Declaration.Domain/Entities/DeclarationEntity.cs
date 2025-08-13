@@ -1,0 +1,34 @@
+﻿// src/Core/Declaration.Domain/Entities/Declaration.cs
+using Declaration.Domain.Common;
+
+namespace Declaration.Domain.Entities;
+
+public class DeclarationEntity : BaseEntity
+{
+   
+    public DateTime DeclarationDate { get; private set; } = DateTime.UtcNow;
+    public TimeOnly? StartDowntime { get; set; }
+    public string? TMPNumber { get; set; }
+    public bool IsDisabled { get; set; } = false;
+
+
+    // FKs
+    public int PersonId { get; set; }
+    public int LineId { get; set; }
+    public int ProblemId { get; set; }
+
+
+    // Snapshots
+    public string? TeamLeader { get; set; } 
+    public string? ProblemName { get; set; }
+    
+
+    // Navigations
+    public Person Person { get; set; } = default!;
+    public Line Line { get; set; } = default!;
+    public Problem Problem { get; set; } = default!;
+    
+
+    public ICollection<MaintenanceAction> Actions { get; set; } = new List<MaintenanceAction>();
+    public ICollection<TraceabilityHeader> TraceabilityHeaders { get; set; } = new List<TraceabilityHeader>();
+}
