@@ -3,7 +3,7 @@
 using Declaration.Application.Features.Declarations.Commands.CreateDeclaration;
 using Declaration.Application.Features.Declarations.Commands.DisableDeclaration;
 using Declaration.Application.Features.Declarations.Commands.UpdateDeclaration;
-using Declaration.Application.Features.Declarations.Commands.ResolveDeclaration; // ⭐ Déjà présent
+using Declaration.Application.Features.Declarations.Commands.ResolveDeclaration; 
 using Declaration.Application.Features.Declarations.DTOs;
 using Declaration.Application.Features.Declarations.Queries.GetAllDeclarations;
 using Declaration.Application.Features.Declarations.Queries.GetDeclaration;
@@ -33,7 +33,6 @@ namespace Declaration.API.Controllers
         [HttpPost]
         public async Task<ActionResult<DeclarationDto>> Create([FromBody] CreateDeclarationDto dto, CancellationToken ct)
         {
-            // ----- LOGGING DÉTAILLÉ DANS LE CONTRÔLEUR -----
             _logger.LogInformation("CONTROLLER: Requête CreateDeclaration reçue. DTO: {@Dto}", dto);
             
             if (dto == null)
@@ -78,9 +77,11 @@ namespace Declaration.API.Controllers
         }
 
         // UPDATE
-        [HttpPut("{id:int}")]
-        public async Task<ActionResult> Update(int id, [FromBody] UpdateDeclarationDto dto, CancellationToken ct)
+        [HttpPut("{id:int}/status/{status:int}")]
+        public async Task<ActionResult> Update(int id, int status, [FromBody] UpdateDeclarationDto dto, CancellationToken ct)
         {
+            if (status is < 0 or > 2) return BadRequest("Statut invalide (0,1,2).");
+
             if (id != dto.Id) return BadRequest("ID mismatch entre URL et corps de la requête.");
             var success = await _mediator.Send(new UpdateDeclarationCommand(dto), ct);
             return success ? NoContent() : NotFound();

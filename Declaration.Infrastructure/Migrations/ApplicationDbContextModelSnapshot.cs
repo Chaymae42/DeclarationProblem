@@ -69,6 +69,9 @@ namespace Declaration.Infrastructure.Migrations
                     b.Property<TimeSpan>("StartDowntime")
                         .HasColumnType("time");
 
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
                     b.Property<string>("TMPNumber")
                         .HasColumnType("nvarchar(max)");
 
@@ -231,6 +234,65 @@ namespace Declaration.Infrastructure.Migrations
                     b.HasIndex("DefectTypeId1");
 
                     b.ToTable("MaintenanceAction", (string)null);
+                });
+
+            modelBuilder.Entity("Declaration.Domain.Entities.Notification", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Channel")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("DeclarationId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("Priority")
+                        .HasColumnType("int");
+
+                    b.Property<string>("RecipientEmail")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("RecipientPhone")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("ResolvedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ResolvedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("SentAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeclarationId");
+
+                    b.ToTable("Notifications");
                 });
 
             modelBuilder.Entity("Declaration.Domain.Entities.Person", b =>
@@ -426,6 +488,17 @@ namespace Declaration.Infrastructure.Migrations
                     b.Navigation("Declaration");
 
                     b.Navigation("DefectType");
+                });
+
+            modelBuilder.Entity("Declaration.Domain.Entities.Notification", b =>
+                {
+                    b.HasOne("Declaration.Domain.Entities.DeclarationEntity", "Declaration")
+                        .WithMany()
+                        .HasForeignKey("DeclarationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Declaration");
                 });
 
             modelBuilder.Entity("Declaration.Domain.Entities.TraceabilityDetail", b =>

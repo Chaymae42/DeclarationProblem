@@ -9,6 +9,9 @@ public class DeclarationDto
     public TimeOnly? StartDowntime { get; set; }
     public string? TMPNumber { get; set; }
     public bool IsDisabled { get; set; }
+    
+    // Statut de la déclaration
+    public int Status { get; set; }
 
     // FK IDs
     public int PersonId { get; set; }
@@ -23,4 +26,8 @@ public class DeclarationDto
     public string? PersonName { get; set; }
     public string? LineName { get; set; }
     public string? Problem { get; set; }
+    
+    // Propriétés pour l'affichage
+    public string? Customer { get; set; }
+    public string? NameLine { get; set; }
 }

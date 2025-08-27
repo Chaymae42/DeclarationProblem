@@ -5,6 +5,7 @@ using Declaration.Application.Features.Lines.Commands.DisableLine;
 using Declaration.Application.Features.Lines.DTOs;
 using Declaration.Application.Features.Lines.Queries.GetLine;
 using Declaration.Application.Features.Lines.Queries.GetAllLines;
+using Declaration.Application.Features.Lines.Queries.GetLinesWithStatus;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 
@@ -87,5 +88,22 @@ public class LinesController : ControllerBase
     {
         var list = await _mediator.Send(new GetAllLinesQuery(includeDisabled), ct);
         return Ok(list);
+    }
+
+    // GET all lines with status
+    [HttpGet("with-status")]
+    public async Task<ActionResult<List<LineWithStatusDto>>> GetAllWithStatus(CancellationToken ct = default)
+    {
+        try
+        {
+            _logger.LogInformation("Récupération des lignes avec leur statut");
+            var result = await _mediator.Send(new GetLinesWithStatusQuery(), ct);
+            return Ok(result);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Erreur lors de la récupération des lignes avec statut");
+            return StatusCode(500, "Erreur interne du serveur");
+        }
     }
 }

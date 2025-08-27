@@ -28,5 +28,12 @@ public class ApplicationDbContext : DbContext
     {
         // Charger toutes les configurations de l’assembly
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ApplicationDbContext).Assembly);
+
+
+        base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<DeclarationEntity>()
+                    .Property(d => d.Status)
+                    .HasDefaultValue(1);
+
     }
 }
