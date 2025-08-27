@@ -3,13 +3,9 @@ using Declaration.Web.Components;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Services Blazor
+// Services Blazor Web App (.NET 8/9)
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
-
-builder.Services.AddRazorPages();
-builder.Services.AddServerSideBlazor()
-    .AddCircuitOptions(o => o.DetailedErrors = true);
 
 // Services Radzen (pas nécessaire dans les versions récentes)
 // builder.Services.AddRadzenComponents();
@@ -67,11 +63,10 @@ app.UseAntiforgery();
 // SignalR Hub (d�commentez si vous l'utilisez)
 // app.MapHub<NotificationHub>("/hubs/notifications");
 
-// Blazor
+// Blazor Web App (.NET 8/9)
+app.MapStaticAssets();
+
 app.MapRazorComponents<App>()
    .AddInteractiveServerRenderMode();
-
-app.MapBlazorHub();
-app.MapFallbackToPage("/_Host");
 
 app.Run();

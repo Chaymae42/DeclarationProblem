@@ -1,17 +1,20 @@
 ﻿@page "/declarations/create"
-@using Declaration.Web.ApiClient
+@using Radzen
 @using Radzen.Blazor
+@using Declaration.Web.ApiClient
 @inject ApiClient Api
 @inject NavigationManager Nav
 
-<PageTitle>Créer une Déclaration</PageTitle>
+<PageTitle>Nouvelle Déclaration</PageTitle>
 
-<div class="container mt-4">
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <h3><i class="bi bi-plus-circle me-2"></i> Nouvelle Déclaration</h3>
-        <button class="btn btn-outline-secondary" @onclick="GoBack">
-            <i class="bi bi-arrow-left"></i> Retour à la liste
-        </button>
+<div class="container-fluid">
+    <div class="row mb-3">
+        <div class="col-12 d-flex justify-content-between align-items-center">
+            <h3><i class="bi bi-plus-circle me-2"></i> Nouvelle Déclaration</h3>
+            <button class="btn btn-outline-secondary" @onclick="GoBack">
+                <i class="bi bi-arrow-left"></i> Retour à la liste
+            </button>
+        </div>
     </div>
 
     @if (!string.IsNullOrEmpty(Error))
@@ -26,90 +29,159 @@
 
     @if (Loading)
     {
-        <p><em>Chargement...</em></p>
+        <div class="text-center">
+            <div class="spinner-border" role="status">
+                <span class="visually-hidden">Chargement...</span>
+            </div>
+            <p class="mt-2">Chargement des données...</p>
+        </div>
     }
     else
     {
-        <!-- Remplacé par RadzenTemplateForm -->
-        <RadzenTemplateForm TItem="FormModel" Data="@Model" Submit="@HandleSubmit">
-
-            <RadzenFieldset Text="Informations Générales" class="mb-4">
-                <div class="row g-3">
-                    <div class="col-md-6 col-lg-3">
-                        <RadzenLabel Text="Client *" />
-                        <RadzenTextBox @bind-Value="Model.Customer" class="w-100" Placeholder="Ex: Renault, PSA..." />
-                        <RadzenRequiredValidator Component="Customer" Text="Le client est requis" Popup="true" />
-                    </div>
-                    <div class="col-md-6 col-lg-3">
-                        <RadzenLabel Text="Chef de ligne *" />
-                        <RadzenTextBox @bind-Value="Model.TeamLeader" class="w-100" Placeholder="Ex: Michel Dubois..." />
-                        <RadzenRequiredValidator Component="TeamLeader" Text="Le chef de ligne est requis" Popup="true" />
-                    </div>
-                    <div class="col-md-6 col-lg-3">
-                        <RadzenLabel Text="Ligne *" />
-                        <RadzenTextBox @bind-Value="Model.NameLine" class="w-100" Placeholder="Ex: Ligne 1, Ligne A..." />
-                        <RadzenRequiredValidator Component="NameLine" Text="La ligne est requise" Popup="true" />
-                    </div>
-                    <div class="col-md-6 col-lg-3">
-                        <RadzenLabel Text="Semaine/Année" />
-                        <RadzenTextBox Value="@WeekYear" ReadOnly="true" class="w-100" />
-                    </div>
+        <RadzenTemplateForm TItem="DeclarationModel" 
+                           Data="@declaration" 
+                           Submit="@OnSubmit"
+                           AdditionalAttributes="@formAttrs">
+            
+            <!-- Informations Générales -->
+            <div class="row mb-3">
+                <div class="col-12">
+                    <h4><i class="bi bi-info-circle me-2"></i>Informations Générales</h4>
                 </div>
-            </RadzenFieldset>
-
-            <RadzenFieldset Text="Détails de la Déclaration">
-                <div class="row g-3">
-                    <div class="col-md-6">
-                        <RadzenLabel Text="Nom de l'opérateur *" />
-                        <RadzenDropDown TValue="int?"
-                                        @bind-Value="Model.PersonId"
-                                        Data="@Persons"
-                                        TextProperty="Name"
-                                        ValueProperty="Id"
-                                        AllowClear="true"
-                                        Placeholder="-- Sélectionner un opérateur --"
-                                        class="w-100" />
-                        <RadzenRequiredValidator Component="PersonId" Text="L'opérateur est requis" Popup="true" />
-                    </div>
-                    <div class="col-md-6">
-                        <RadzenLabel Text="Problème *" />
-                        <RadzenDropDown TValue="int?"
-                                        @bind-Value="Model.ProblemId"
-                                        Data="@Problems"
-                                        TextProperty="Name"
-                                        ValueProperty="Id"
-                                        AllowClear="true"
-                                        Placeholder="-- Sélectionner un problème --"
-                                        class="w-100" />
-                        <RadzenRequiredValidator Component="ProblemId" Text="Le problème est requis" Popup="true" />
-                    </div>
-                    <div class="col-md-6">
-                        <RadzenLabel Text="Date de déclaration" />
-                        <RadzenDatePicker @bind-Value="Model.DeclarationDate" class="w-100" />
-                    </div>
-                    <div class="col-md-6">
-                        <RadzenLabel Text="Début du temps d'arrêt" />
-                        <RadzenTextBox Value="@AutoStartDowntime" ReadOnly="true" class="w-100" />
-                    </div>
-                    <div class="col-md-6">
-                        <RadzenLabel Text="N° TMP" />
-                        <RadzenTextBox @bind-Value="Model.TMPNumber" class="w-100" Placeholder="Ex: TMP-001..." />
-                    </div>
-                    <div class="col-md-6">
-                        <RadzenLabel Text="Signature de chef de ligne" />
-                        <RadzenTextBox @bind-Value="Model.SignatureChefDeLigne" class="w-100" Placeholder="Ex: MD, JM..." />
-                    </div>
-                </div>
-            </RadzenFieldset>
-
-            <div class="d-flex justify-content-end mt-4">
-                <RadzenButton ButtonType="ButtonType.Submit" IsBusy="@Submitting" Text="Enregistrer" Icon="save" />
             </div>
 
+            <div class="row mb-3">
+                <div class="col-md-3">
+                    <RadzenLabel Text="Client *" />
+                    <RadzenTextBox Name="Client"
+                                   @bind-Value="@declaration.Client" 
+                                   Placeholder="Ex: Renault, PSA..." 
+                                   class="w-100" />
+                    <RadzenRequiredValidator Component="Client" Text="Le client est requis" Popup="true" />
+                </div>
+                <div class="col-md-3">
+                    <RadzenLabel Text="Chef de ligne *" />
+                    <RadzenTextBox Name="ChefDeLigne"
+                                   @bind-Value="@declaration.ChefDeLigne" 
+                                   Placeholder="Ex: Michel Dubois..." 
+                                   class="w-100" />
+                    <RadzenRequiredValidator Component="ChefDeLigne" Text="Le chef de ligne est requis" Popup="true" />
+                </div>
+                <div class="col-md-3">
+                    <RadzenLabel Text="Ligne *" />
+                    <RadzenTextBox Name="Ligne"
+                                   @bind-Value="@declaration.Ligne" 
+                                   Placeholder="Ex: Ligne 1, Ligne A..." 
+                                   class="w-100" />
+                    <RadzenRequiredValidator Component="Ligne" Text="La ligne est requise" Popup="true" />
+                </div>
+                <div class="col-md-3">
+                    <RadzenLabel Text="Semaine/Année" />
+                    <RadzenTextBox Name="SemaineAnnee"
+                                   @bind-Value="@declaration.SemaineAnnee" 
+                                   ReadOnly="true"
+                                   class="w-100" />
+                </div>
+            </div>
+
+            <!-- Détails de la Déclaration -->
+            <div class="row mb-3">
+                <div class="col-12">
+                    <h4><i class="bi bi-clipboard-data me-2"></i>Détails de la Déclaration</h4>
+                </div>
+            </div>
+
+            <div class="row mb-3">
+                <div class="col-md-6">
+                    <RadzenLabel Text="Nom de l'opérateur *" />
+                    <RadzenDropDown Name="OperateurId"
+                                    TValue="int"
+                                    @bind-Value="@declaration.OperateurId" 
+                                    Data="@operateurs" 
+                                    TextProperty="Nom" 
+                                    ValueProperty="Id"
+                                    Placeholder="-- Sélectionner un opérateur --"
+                                    AllowFiltering="true"
+                                    AllowClear="true"
+                                    FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" 
+                                    class="w-100" />
+                    <RadzenCompareValidator Component="OperateurId"
+                                           Value="0"
+                                           Operator="CompareOperator.NotEqual"
+                                           Text="Veuillez sélectionner un opérateur"
+                                           Popup="true" />
+                </div>
+                <div class="col-md-6">
+                    <RadzenLabel Text="Problème *" />
+                    <RadzenDropDown Name="ProblemeId"
+                                    TValue="int"
+                                    @bind-Value="@declaration.ProblemeId" 
+                                    Data="@problemes" 
+                                    TextProperty="Libelle" 
+                                    ValueProperty="Id"
+                                    Placeholder="-- Sélectionner un problème --"
+                                    AllowFiltering="true"
+                                    AllowClear="true"
+                                    FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" 
+                                    class="w-100" />
+                    <RadzenCompareValidator Component="ProblemeId"
+                                           Value="0"
+                                           Operator="CompareOperator.NotEqual"
+                                           Text="Veuillez sélectionner un problème"
+                                           Popup="true" />
+                </div>
+            </div>
+
+            <div class="row mb-3">
+                <div class="col-md-6">
+                    <RadzenLabel Text="Date de déclaration" />
+                    <RadzenDatePicker Name="DateDeclaration"
+                                     @bind-Value="@declaration.DateDeclaration" 
+                                     DateFormat="dd/MM/yyyy HH:mm:ss"
+                                     ShowTime="true"
+                                     class="w-100" />
+                </div>
+                <div class="col-md-6">
+                    <RadzenLabel Text="Début du temps d'arrêt" />
+                    <RadzenDatePicker Name="DebutTempsArret"
+                                     @bind-Value="@declaration.DebutTempsArret" 
+                                     DateFormat="HH:mm"
+                                     TimeOnly="true"
+                                     class="w-100" />
+                    <small class="text-muted">Défini automatiquement par le serveur à l'enregistrement.</small>
+                </div>
+            </div>
+
+            <div class="row mb-3">
+                <div class="col-md-6">
+                    <RadzenLabel Text="N° TMP" />
+                    <RadzenTextBox Name="NumeroTMP"
+                                   @bind-Value="@declaration.NumeroTMP" 
+                                   Placeholder="Ex: TMP-001..." 
+                                   class="w-100" />
+                </div>
+                <div class="col-md-6">
+                    <RadzenLabel Text="Signature de chef de ligne" />
+                    <RadzenTextBox Name="SignatureChefLigne"
+                                   @bind-Value="@declaration.SignatureChefLigne" 
+                                   Placeholder="Ex: MD, JM..." 
+                                   class="w-100" />
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-12 text-end">
+                    <RadzenButton ButtonType="ButtonType.Submit" 
+                                 Icon="save" 
+                                 Text="Enregistrer" 
+                                 ButtonStyle="ButtonStyle.Primary"
+                                 IsBusy="@Submitting" />
+                </div>
+            </div>
         </RadzenTemplateForm>
 
         <!-- Debug des données -->
-        <div class="card shadow-sm mb-4">
+        <div class="card shadow-sm mt-4">
             <div class="card-header">
                 <h6><i class="bi bi-bug me-2"></i> Debug - État du modèle</h6>
             </div>
@@ -118,21 +190,24 @@
                     <div class="col-md-6">
                         <strong>Données du formulaire :</strong>
                         <ul class="list-unstyled mt-2">
-                            <li>Client: <code>@(Model.Customer ?? "NULL")</code></li>
-                            <li>Chef de ligne: <code>@(Model.TeamLeader ?? "NULL")</code></li>
-                            <li>Ligne: <code>@(Model.NameLine ?? "NULL")</code></li>
-                            <li>Opérateur ID: <code>@(Model.PersonId?.ToString() ?? "NULL")</code></li>
-                            <li>Problème ID: <code>@(Model.ProblemId?.ToString() ?? "NULL")</code></li>
+                            <li>Client: <code>@(declaration.Client ?? "NULL")</code></li>
+                            <li>Chef de ligne: <code>@(declaration.ChefDeLigne ?? "NULL")</code></li>
+                            <li>Ligne: <code>@(declaration.Ligne ?? "NULL")</code></li>
+                            <li>Opérateur ID: <code>@(declaration.OperateurId.ToString() ?? "NULL")</code></li>
+                            <li>Problème ID: <code>@(declaration.ProblemeId.ToString() ?? "NULL")</code></li>
                         </ul>
                     </div>
                     <div class="col-md-6">
                         <strong>Données disponibles :</strong>
                         <ul class="list-unstyled mt-2">
-                            <li>Problèmes: @Problems.Count éléments</li>
-                            <li>Opérateurs: @Persons.Count éléments</li>
+                            <li>Problèmes: @problemes.Count éléments</li>
+                            <li>Opérateurs: @operateurs.Count éléments</li>
                         </ul>
                         <button class="btn btn-sm btn-outline-info mt-2" @onclick="TestBinding">
                             <i class="bi bi-arrow-clockwise"></i> Tester le binding
+                        </button>
+                        <button class="btn btn-sm btn-outline-warning mt-2 ms-2" @onclick="ForceLoadData">
+                            <i class="bi bi-download"></i> Forcer le chargement
                         </button>
                     </div>
                 </div>
@@ -142,96 +217,143 @@
 </div>
 
 @code {
-    // VOTRE BLOC @CODE RESTE EXACTEMENT LE MÊME !
-    // AUCUNE MODIFICATION N'EST NÉCESSAIRE ICI.
     private bool Loading = true;
     private bool Submitting = false;
     private string? Error;
     private string? Success;
 
-    private FormModel Model = new();
-    private List<LookupVm> Problems = new();
-    private List<LookupVm> Persons = new();     
+    DeclarationModel declaration = new DeclarationModel();
+    List<OperateurModel> operateurs = new List<OperateurModel>();
+    List<ProblemeModel> problemes = new List<ProblemeModel>();
+    
     private string WeekYear = string.Empty;
 
-    // Affichage local de l'heure courante (HH:mm) — non envoyée
-    private string AutoStartDowntime => DateTime.Now.ToString("HH\\:mm");
+    // Dictionnaire pour le formname requis en ASP.NET Core 9
+    private readonly Dictionary<string, object> formAttrs = new()
+    {
+        ["formname"] = "CreateDeclaration"
+    };
 
     protected override async Task OnInitializedAsync()
     {
         Console.WriteLine("DEBUG: OnInitializedAsync - Début");
         
-        // ---- NOUVEAU CODE (CORRECT) ----
-        // On ne fait PAS "new FormModel()". On modifie l'objet existant.
-        Model.Customer = "Client Exemple";
-        Model.TeamLeader = "Chef Exemple";
-        Model.NameLine = "Ligne Exemple";
-        Model.DeclarationDate = DateTime.Now;
-        Model.TMPNumber = "TMP-001";
-        Model.SignatureChefDeLigne = "CE";
-        
-        Console.WriteLine($"DEBUG: Modèle initialisé - Customer: '{Model.Customer}', TeamLeader: '{Model.TeamLeader}', NameLine: '{Model.NameLine}'");
-        
-        await LoadLookups();
+        // Initialisation de la date de déclaration
+        declaration.DateDeclaration = DateTime.Now;
+        declaration.DebutTempsArret = DateTime.Now;
 
+        // Calculer la semaine/année
         var now = DateTime.Now;
         var culture = System.Globalization.CultureInfo.CurrentCulture;
         WeekYear = $"S{culture.Calendar.GetWeekOfYear(now, culture.DateTimeFormat.CalendarWeekRule, culture.DateTimeFormat.FirstDayOfWeek):D2}/{now.Year}";
+        declaration.SemaineAnnee = WeekYear;
 
-        // Ajouter des exemples si les listes sont vides
-        if (Problems.Count == 0)
-        {
-            Problems.AddRange(new[]
-            {
-                new LookupVm(1, "Arrêt machine - Panne mécanique"),
-                new LookupVm(2, "Arrêt machine - Panne électrique"),
-                new LookupVm(3, "Arrêt machine - Maintenance préventive"),
-                new LookupVm(4, "Arrêt machine - Changement d'outil"),
-                new LookupVm(5, "Arrêt machine - Problème qualité")
-            });
-        }
-
-        if (Persons.Count == 0)
-        {
-            Persons.AddRange(new[]
-            {
-                new LookupVm(101, "Jean Dupont - Opérateur Ligne 1"),
-                new LookupVm(102, "Marie Martin - Opérateur Ligne 2"),
-                new LookupVm(103, "Pierre Durand - Opérateur Ligne 3"),
-                new LookupVm(104, "Sophie Bernard - Opérateur Ligne 4"),
-                new LookupVm(105, "Lucas Petit - Opérateur Ligne 5")
-            });
-        }
-
-        Console.WriteLine($"DEBUG: Initialisation - {Problems.Count} problèmes, {Persons.Count} personnes");
-        Console.WriteLine($"DEBUG: Modèle final - Customer: '{Model.Customer}', TeamLeader: '{Model.TeamLeader}', NameLine: '{Model.NameLine}'");
+        // Chargement des données depuis l'API
+        await LoadOperateurs();
+        await LoadProblemes();
+        
+        Console.WriteLine($"DEBUG: Initialisation - {problemes.Count} problèmes, {operateurs.Count} opérateurs");
         
         // Forcer le rafraîchissement de l'interface
         StateHasChanged();
     }
 
-    private async Task LoadLookups()
+    private async Task LoadOperateurs()
     {
         try
         {
-            var problemsResult = await Api.Problems_GetAllAsync();
-            Problems = problemsResult?.Select(p => new LookupVm(p.Id, p.NameProb ?? ""))?.ToList() ?? new();
-
+            Console.WriteLine("DEBUG: LoadOperateurs - Début");
+            
+            // Charger depuis l'API
             var personsResult = await Api.Persons_GetAllAsync();
-            Persons = personsResult?
-                .Select(p => new LookupVm(p.Id, p.FullName ?? $"Personne {p.Id}"))
-                .ToList()
-                ?? new();
+            Console.WriteLine($"DEBUG: API retourne {personsResult?.Count ?? 0} personnes");
+            
+            operateurs = personsResult?
+                .Select(p => new OperateurModel { Id = p.Id, Nom = p.FullName ?? $"Personne {p.Id}" })
+                .ToList() ?? new();
+
+            // Ajouter des exemples si l'API ne retourne rien
+            if (operateurs.Count == 0)
+            {
+                Console.WriteLine("DEBUG: Aucun opérateur de l'API, ajout de données de test");
+                operateurs.AddRange(new[]
+                {
+                    new OperateurModel { Id = 101, Nom = "Jean Dupont - Opérateur Ligne 1" },
+                    new OperateurModel { Id = 102, Nom = "Marie Martin - Opérateur Ligne 2" },
+                    new OperateurModel { Id = 103, Nom = "Pierre Durand - Opérateur Ligne 3" },
+                    new OperateurModel { Id = 104, Nom = "Sophie Bernard - Opérateur Ligne 4" },
+                    new OperateurModel { Id = 105, Nom = "Lucas Petit - Opérateur Ligne 5" }
+                });
+            }
+            
+            Console.WriteLine($"DEBUG: Total opérateurs: {operateurs.Count}");
+            StateHasChanged();
         }
         catch (Exception ex)
         {
-            Error = $"Erreur chargement: {ex.Message}";
-            Console.WriteLine($"DEBUG: Erreur chargement: {ex.Message}");
+            Error = $"Erreur lors du chargement des opérateurs: {ex.Message}";
+            Console.WriteLine($"DEBUG: Erreur chargement opérateurs: {ex.Message}");
+            
+            // En cas d'erreur, ajouter des données de test
+            operateurs.AddRange(new[]
+            {
+                new OperateurModel { Id = 101, Nom = "Jean Dupont - Opérateur Ligne 1" },
+                new OperateurModel { Id = 102, Nom = "Marie Martin - Opérateur Ligne 2" },
+                new OperateurModel { Id = 103, Nom = "Pierre Durand - Opérateur Ligne 3" }
+            });
+            StateHasChanged();
+        }
+    }
+
+    private async Task LoadProblemes()
+    {
+        try
+        {
+            Console.WriteLine("DEBUG: LoadProblemes - Début");
+            
+            // Charger depuis l'API
+            var problemsResult = await Api.Problems_GetAllAsync();
+            Console.WriteLine($"DEBUG: API retourne {problemsResult?.Count ?? 0} problèmes");
+            
+            problemes = problemsResult?
+                .Select(p => new ProblemeModel { Id = p.Id, Libelle = p.NameProb ?? $"Problème {p.Id}" })
+                .ToList() ?? new();
+
+            // Ajouter des exemples si l'API ne retourne rien
+            if (problemes.Count == 0)
+            {
+                Console.WriteLine("DEBUG: Aucun problème de l'API, ajout de données de test");
+                problemes.AddRange(new[]
+                {
+                    new ProblemeModel { Id = 1, Libelle = "Arrêt machine - Panne mécanique" },
+                    new ProblemeModel { Id = 2, Libelle = "Arrêt machine - Panne électrique" },
+                    new ProblemeModel { Id = 3, Libelle = "Arrêt machine - Maintenance préventive" },
+                    new ProblemeModel { Id = 4, Libelle = "Arrêt machine - Changement d'outil" },
+                    new ProblemeModel { Id = 5, Libelle = "Arrêt machine - Problème qualité" }
+                });
+            }
+            
+            Console.WriteLine($"DEBUG: Total problèmes: {problemes.Count}");
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            Error = $"Erreur lors du chargement des problèmes: {ex.Message}";
+            Console.WriteLine($"DEBUG: Erreur chargement problèmes: {ex.Message}");
+            
+            // En cas d'erreur, ajouter des données de test
+            problemes.AddRange(new[]
+            {
+                new ProblemeModel { Id = 1, Libelle = "Arrêt machine - Panne mécanique" },
+                new ProblemeModel { Id = 2, Libelle = "Arrêt machine - Panne électrique" },
+                new ProblemeModel { Id = 3, Libelle = "Arrêt machine - Maintenance préventive" }
+            });
+            StateHasChanged();
         }
         finally { Loading = false; }
     }
 
-    private async Task HandleSubmit()
+    private async Task OnSubmit(DeclarationModel args)
     {
         if (Submitting) return;
 
@@ -240,39 +362,39 @@
             Submitting = true;
             Error = Success = null;
 
-            Console.WriteLine("DEBUG: ---- Début HandleSubmit ----");
-            Console.WriteLine($"DEBUG: Customer: '{Model.Customer}'");
-            Console.WriteLine($"DEBUG: NameLine: '{Model.NameLine}'");
-            Console.WriteLine($"DEBUG: TeamLeader: '{Model.TeamLeader}'");
-            Console.WriteLine($"DEBUG: PersonId: {Model.PersonId}");
-            Console.WriteLine($"DEBUG: ProblemId: {Model.ProblemId}");
+            Console.WriteLine("DEBUG: ---- Début OnSubmit ----");
+            Console.WriteLine($"DEBUG: Client: '{declaration.Client}'");
+            Console.WriteLine($"DEBUG: Ligne: '{declaration.Ligne}'");
+            Console.WriteLine($"DEBUG: ChefDeLigne: '{declaration.ChefDeLigne}'");
+            Console.WriteLine($"DEBUG: OperateurId: {declaration.OperateurId}");
+            Console.WriteLine($"DEBUG: ProblemeId: {declaration.ProblemeId}");
 
-            // Validation des champs obligatoires
-            if (string.IsNullOrWhiteSpace(Model.Customer))
+            // Validation
+            if (string.IsNullOrWhiteSpace(declaration.Client))
             {
                 Error = "Le nom du client est obligatoire";
                 return;
             }
 
-            if (string.IsNullOrWhiteSpace(Model.NameLine))
+            if (string.IsNullOrWhiteSpace(declaration.Ligne))
             {
                 Error = "Le nom de la ligne est obligatoire";
                 return;
             }
 
-            if (string.IsNullOrWhiteSpace(Model.TeamLeader))
+            if (string.IsNullOrWhiteSpace(declaration.ChefDeLigne))
             {
                 Error = "Le nom du chef de ligne est obligatoire";
                 return;
             }
 
-            if (!Model.PersonId.HasValue || Model.PersonId.Value <= 0)
+            if (declaration.OperateurId == 0)
             {
                 Error = "Veuillez sélectionner un opérateur";
                 return;
             }
 
-            if (!Model.ProblemId.HasValue || Model.ProblemId.Value <= 0)
+            if (declaration.ProblemeId == 0)
             {
                 Error = "Veuillez sélectionner un problème";
                 return;
@@ -281,9 +403,9 @@
             // Étape 1 : Créer la ligne
             var lineDto = new CreateLineDto
             {
-                NameLine = Model.NameLine.Trim(),
-                Customer = Model.Customer.Trim(),
-                TeamLeader = Model.TeamLeader.Trim()
+                NameLine = declaration.Ligne.Trim(),
+                Customer = declaration.Client.Trim(),
+                TeamLeader = declaration.ChefDeLigne.Trim()
             };
 
             Console.WriteLine($"DEBUG: Création ligne - NameLine: {lineDto.NameLine}, Customer: {lineDto.Customer}, TeamLeader: {lineDto.TeamLeader}");
@@ -294,9 +416,9 @@
             var declarationDto = new CreateDeclarationDto
             {
                 LineId = createdLine,
-                PersonId = Model.PersonId.Value,
-                ProblemId = Model.ProblemId.Value,
-                TmpNumber = Model.TMPNumber ?? string.Empty
+                PersonId = declaration.OperateurId,
+                ProblemId = declaration.ProblemeId,
+                TmpNumber = declaration.NumeroTMP ?? string.Empty
             };
 
             Console.WriteLine($"DEBUG: Création déclaration - LineId: {declarationDto.LineId}, PersonId: {declarationDto.PersonId}, ProblemId: {declarationDto.ProblemId}");
@@ -314,9 +436,9 @@
             Console.WriteLine($"Response: {ex.Response}");
             Error = ex.Response ?? ex.Message;
         }
-        catch (Exception ex) 
-        { 
-            Error = $"Erreur: {ex.Message}";
+        catch (Exception ex)
+        {
+            Error = $"Erreur lors de l'enregistrement: {ex.Message}";
             Console.WriteLine($"DEBUG: Erreur inattendue: {ex.Message}");
         }
         finally { Submitting = false; }
@@ -325,31 +447,80 @@
     private void TestBinding()
     {
         Console.WriteLine("DEBUG: TestBinding - Vérification du modèle");
-        Console.WriteLine($"DEBUG: Customer: '{Model.Customer}'");
-        Console.WriteLine($"DEBUG: TeamLeader: '{Model.TeamLeader}'");
-        Console.WriteLine($"DEBUG: NameLine: '{Model.NameLine}'");
-        Console.WriteLine($"DEBUG: PersonId: {Model.PersonId}");
-        Console.WriteLine($"DEBUG: ProblemId: {Model.ProblemId}");
+        Console.WriteLine($"DEBUG: Client: '{declaration.Client}'");
+        Console.WriteLine($"DEBUG: ChefDeLigne: '{declaration.ChefDeLigne}'");
+        Console.WriteLine($"DEBUG: Ligne: '{declaration.Ligne}'");
+        Console.WriteLine($"DEBUG: OperateurId: {declaration.OperateurId}");
+        Console.WriteLine($"DEBUG: ProblemeId: {declaration.ProblemeId}");
+        
+        // Tester la sélection manuelle
+        if (declaration.OperateurId == 0 && operateurs.Count > 0)
+        {
+            declaration.OperateurId = operateurs.First().Id;
+            Console.WriteLine($"DEBUG: OperateurId défini manuellement à: {declaration.OperateurId}");
+        }
+        
+        if (declaration.ProblemeId == 0 && problemes.Count > 0)
+        {
+            declaration.ProblemeId = problemes.First().Id;
+            Console.WriteLine($"DEBUG: ProblemeId défini manuellement à: {declaration.ProblemeId}");
+        }
         
         // Forcer le rafraîchissement pour voir les changements
         StateHasChanged();
     }
 
-    private void GoBack() => Nav.NavigateTo("/declarations");
-
-    public class FormModel
+    private async Task ForceLoadData()
     {
-        public string NameLine { get; set; } = string.Empty;
-        public string Customer { get; set; } = string.Empty;
-        public string TeamLeader { get; set; } = string.Empty;
-
-        public int? PersonId { get; set; }           
-        public int? ProblemId { get; set; }
-        public DateTime DeclarationDate { get; set; } = DateTime.Now;
-
-        public string? TMPNumber { get; set; }
-        public string? SignatureChefDeLigne { get; set; }
+        Console.WriteLine("DEBUG: ForceLoadData - Début");
+        Loading = true;
+        StateHasChanged();
+        
+        try
+        {
+            await LoadOperateurs();
+            await LoadProblemes();
+            
+            Console.WriteLine($"DEBUG: ForceLoadData terminé - {operateurs.Count} opérateurs, {problemes.Count} problèmes");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"DEBUG: Erreur ForceLoadData: {ex.Message}");
+            Error = $"Erreur lors du rechargement: {ex.Message}";
+        }
+        finally
+        {
+            Loading = false;
+            StateHasChanged();
+        }
     }
 
-    public record LookupVm(int Id, string Name);
+    private void GoBack() => Nav.NavigateTo("/declarations");
+
+    // Modèles de données
+    public class DeclarationModel
+    {
+        public string Client { get; set; } = string.Empty;
+        public string ChefDeLigne { get; set; } = string.Empty;
+        public string Ligne { get; set; } = string.Empty;
+        public string SemaineAnnee { get; set; } = "S35/2025";
+        public int OperateurId { get; set; }
+        public int ProblemeId { get; set; }
+        public DateTime DateDeclaration { get; set; }
+        public DateTime DebutTempsArret { get; set; }
+        public string NumeroTMP { get; set; } = string.Empty;
+        public string SignatureChefLigne { get; set; } = string.Empty;
+    }
+
+    public class OperateurModel
+    {
+        public int Id { get; set; }
+        public string Nom { get; set; } = string.Empty;
+    }
+
+    public class ProblemeModel
+    {
+        public int Id { get; set; }
+        public string Libelle { get; set; } = string.Empty;
+    }
 }
