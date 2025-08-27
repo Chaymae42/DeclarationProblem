@@ -1,6 +1,4 @@
 ﻿// src/Core/Declaration.Application/Features/Traceability/Commands/UpdateDetail/UpdateTraceabilityDetailCommandHandler.cs
-using System.Threading;
-using System.Threading.Tasks;
 using Declaration.Domain.Interfaces;
 using MediatR;
 

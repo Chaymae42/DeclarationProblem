@@ -1,6 +1,5 @@
 ﻿// Commands/CloseMaintenanceAction/CloseMaintenanceActionCommand.cs
 using MediatR;
-using System;
 
 namespace Declaration.Application.Features.MaintenanceAction.Commands.CloseMaintenanceAction;
 

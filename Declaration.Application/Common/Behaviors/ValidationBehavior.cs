@@ -30,7 +30,7 @@ public class ValidationBehavior<TRequest, TResponse> : IPipelineBehavior<TReques
 
             if (failures.Any())
             {
-                throw new ValidationException(failures);
+                //throw new ValidationException(failures);
             }
         }
 

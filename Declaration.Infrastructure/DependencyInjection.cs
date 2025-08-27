@@ -27,6 +27,8 @@ namespace Declaration.Infrastructure
             services.AddScoped<ILineRepository, LineRepository>();
             services.AddScoped<IMaintenanceActionRepository, MaintenanceActionRepository>();
             services.AddScoped<IProblemRepository, ProblemRepository>();
+            services.AddScoped<Application.Interfaces.INotificationPublisher, Messaging.RabbitMqPublisher>();
+
 
 
             return services;

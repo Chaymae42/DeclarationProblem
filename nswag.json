@@ -1,0 +1,13 @@
+﻿{
+  "runtime": "Net90",
+  "defaultVariables": null,
+  "documentGenerator": {
+    "aspNetCoreToOpenApi": {
+      "project": "DeclarationProblem.csproj",
+      "configuration": "Debug",
+      "targetFramework": "net9.0",
+      "output": "swagger.json"
+    }
+  },
+  "codeGenerators": {}
+}

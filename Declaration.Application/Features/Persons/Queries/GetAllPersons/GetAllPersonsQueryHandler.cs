@@ -1,5 +1,4 @@
 ﻿// Features/Persons/Queries/GetAllPersons/GetAllPersonsQueryHandler.cs
-using System.Linq;
 using Declaration.Application.Features.Persons.DTOs;
 using Declaration.Domain.Interfaces;
 using MediatR;

@@ -22,6 +22,8 @@ public class ApplicationDbContext : DbContext
     public DbSet<TraceabilityHeader> TraceabilityHeaders { get; set; }
     public DbSet<TraceabilityDetail> TraceabilityDetails { get; set; }
 
+    public DbSet<Notification> Notifications { get; set; } = default!;
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         // Charger toutes les configurations de l’assembly

@@ -1,6 +1,5 @@
 ﻿// src/Core/Declaration.Application/Features/MaintenanceAction/Commands/CreateMaintenanceAction/CreateMaintenanceActionCommandValidator.cs
 using FluentValidation;
-using System;
 
 
 namespace Declaration.Application.Features.MaintenanceAction.Commands.CreateMaintenanceAction;

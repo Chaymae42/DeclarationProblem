@@ -1,0 +1,284 @@
+﻿@page "/actionmaintenances/{DeclarationId:int}"
+@using System.ComponentModel.DataAnnotations
+@using Declaration.Web.ApiClient
+@inject ApiClient Api
+@inject NavigationManager Nav
+
+<PageTitle>Action de Maintenance</PageTitle>
+
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h3><i class="bi bi-tools me-2"></i> Action de Maintenance pour Déclaration #@DeclarationId</h3>
+        <button class="btn btn-outline-secondary" @onclick="GoBack">
+            <i class="bi bi-arrow-left"></i> Retour
+        </button>
+    </div>
+
+    @if (!string.IsNullOrEmpty(Error))
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            @Error
+            <button type="button" class="btn-close" @onclick="() => Error = null"></button>
+        </div>
+    }
+
+    @if (!string.IsNullOrEmpty(Success))
+    {
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            @Success
+            <button type="button" class="btn-close" @onclick="() => Success = null"></button>
+        </div>
+    }
+
+    <EditForm Model="@Model" OnValidSubmit="HandleSubmit" FormName="MaintenanceForm">
+        <DataAnnotationsValidator />
+        <ValidationSummary class="alert alert-danger" />
+
+        <div class="card shadow-sm">
+            <div class="card-header"><h5 class="mb-0">Nouvelle Action de Maintenance</h5></div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label">Type de défaut <span class="text-danger">*</span></label>
+                        <InputNumber class="form-control" @bind-Value="Model.DefectTypeId" />
+                        <ValidationMessage For="() => Model.DefectTypeId" class="text-danger" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">N° TMP</label>
+                        <InputText class="form-control" @bind-Value="Model.TmpNumber" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Code TMP</label>
+                        <InputText class="form-control" @bind-Value="Model.TmpCode" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Type de problème</label>
+                        <InputText class="form-control" @bind-Value="Model.ProblemType" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Heure de réparation</label>
+                        <InputText type="time" class="form-control" @bind-Value="RepairTimeString" @onchange="CalculateTotalDowntime" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Heure de fin</label>
+                        <InputText type="time" class="form-control" @bind-Value="EndTimeString" @onchange="CalculateTotalDowntime" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Total temps d'arrêt</label>
+                        <input type="text" class="form-control bg-light" value="@TotalDowntimeDisplay" readonly />
+                        <small class="form-text text-muted">Calculé automatiquement</small>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Sonde changée ?</label>
+                        <InputSelect class="form-select" @bind-Value="Model.ProbeChanged">
+                            <option value="">-- Sélectionner --</option>
+                            <option value="Oui">Oui</option>
+                            <option value="Non">Non</option>
+                        </InputSelect>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Cavités</label>
+                        <InputText class="form-control" @bind-Value="Model.Cavities" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Problème fils changé ?</label>
+                        <InputSelect class="form-select" @bind-Value="Model.SonProblemChanged">
+                            <option value="">-- Sélectionner --</option>
+                            <option value="Oui">Oui</option>
+                            <option value="Non">Non</option>
+                        </InputSelect>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label">Commentaires</label>
+                        <InputTextArea class="form-control" @bind-Value="Model.Comments" rows="4" placeholder="Décrivez les actions effectuées..." />
+                    </div>
+                </div>
+            </div>
+            <div class="card-footer d-flex justify-content-end gap-2">
+                <button type="button" class="btn btn-secondary" @onclick="GoBack" disabled="@Submitting">
+                    Annuler
+                </button>
+                <button type="submit" class="btn btn-success" disabled="@Submitting">
+                    @if (Submitting)
+                    {
+                        <span class="spinner-border spinner-border-sm me-2"></span>
+                        <span>Enregistrement...</span>
+                    }
+                    else
+                    {
+                        <i class="bi bi-check-lg me-2"></i>
+                        <span>Enregistrer</span>
+                    }
+                </button>
+            </div>
+        </div>
+    </EditForm>
+</div>
+
+@code {
+    [Parameter] public int DeclarationId { get; set; }
+
+    private MaintenanceActionForm Model = new();
+    private bool Submitting = false;
+    private string? Error;
+    private string? Success;
+
+    // Variable pour stocker le temps total calculé
+    private string TotalDowntimeDisplay = "";
+
+    // Propriétés pour la gestion des heures (conversion TimeSpan <-> string)
+    private string? RepairTimeString
+    {
+        get => Model.RepairTime?.ToString(@"hh\:mm");
+        set
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                Model.RepairTime = null;
+            }
+            else if (TimeSpan.TryParse(value, out var timeSpan))
+            {
+                Model.RepairTime = timeSpan;
+            }
+            else
+            {
+                Model.RepairTime = null;
+            }
+        }
+    }
+
+    private string? EndTimeString
+    {
+        get => Model.EndTime?.ToString(@"hh\:mm");
+        set
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                Model.EndTime = null;
+            }
+            else if (TimeSpan.TryParse(value, out var timeSpan))
+            {
+                Model.EndTime = timeSpan;
+            }
+            else
+            {
+                Model.EndTime = null;
+            }
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        // Initialiser le modèle avec l'ID de la déclaration
+        Model.DeclarationId = DeclarationId;
+    }
+
+    // Méthode pour calculer le temps total d'arrêt
+    private void CalculateTotalDowntime()
+    {
+        if (Model.RepairTime.HasValue && Model.EndTime.HasValue)
+        {
+            var startTime = Model.RepairTime.Value;
+            var endTime = Model.EndTime.Value;
+
+            // Si l'heure de fin est antérieure au début, on considère que c'est le lendemain
+            if (endTime < startTime)
+            {
+                endTime = endTime.Add(TimeSpan.FromDays(1));
+            }
+
+            var totalTime = endTime - startTime;
+            var totalMinutes = (int)totalTime.TotalMinutes;
+            var hours = totalMinutes / 60;
+            var minutes = totalMinutes % 60;
+
+            TotalDowntimeDisplay = $"{hours:D2}h {minutes:D2}min";
+        }
+        else
+        {
+            TotalDowntimeDisplay = "";
+        }
+
+        StateHasChanged();
+    }
+
+    private async Task HandleSubmit()
+    {
+        if (Submitting) return;
+
+        try
+        {
+            Submitting = true;
+            Error = Success = null;
+
+            // Validation supplémentaire
+            if (Model.DefectTypeId <= 0)
+            {
+                Error = "Veuillez sélectionner un type de défaut.";
+                return;
+            }
+
+            // Créer le DTO avec les types corrects
+            var dto = new CreateMaintenanceActionDto
+            {
+                DeclarationId = Model.DeclarationId,
+                DefectTypeId = Model.DefectTypeId,
+                RepairTime = Model.RepairTime,
+                EndTime = Model.EndTime,
+                ProbeChanged = Model.ProbeChanged ?? string.Empty,
+                Comments = Model.Comments ?? string.Empty,
+                TmpNumber = Model.TmpNumber ?? string.Empty,
+                TmpCode = Model.TmpCode ?? string.Empty,
+                ProblemType = Model.ProblemType ?? string.Empty,
+                Cavities = Model.Cavities ?? string.Empty,
+                SonProblemChanged = Model.SonProblemChanged ?? string.Empty
+            };
+
+            var result = await Api.MaintenanceActions_CreateAsync(dto);
+
+            Success = $"Action de maintenance créée avec succès.";
+
+            // Attendre un peu puis rediriger
+            await Task.Delay(1500);
+            Nav.NavigateTo($"/declarations/{DeclarationId}/details");
+        }
+        catch (ApiException ex)
+        {
+            Error = $"Erreur API: {ex.Response ?? ex.Message}";
+        }
+        catch (Exception ex)
+        {
+            Error = $"Erreur inattendue: {ex.Message}";
+        }
+        finally
+        {
+            Submitting = false;
+        }
+    }
+
+    private void GoBack() => Nav.NavigateTo("/declarations");
+
+    // Modèle de formulaire adapté au DTO généré
+    public class MaintenanceActionForm
+    {
+        [Required(ErrorMessage = "L'ID de déclaration est requis.")]
+        public int DeclarationId { get; set; }
+
+        [Required(ErrorMessage = "Le type de défaut est requis.")]
+        [Range(1, int.MaxValue, ErrorMessage = "Veuillez sélectionner un type de défaut valide.")]
+        public int DefectTypeId { get; set; }
+
+        // Utiliser TimeSpan? pour correspondre au DTO
+        public TimeSpan? RepairTime { get; set; }
+        public TimeSpan? EndTime { get; set; }
+
+        // Utiliser string pour correspondre au DTO
+        public string? ProbeChanged { get; set; }
+        public string? Comments { get; set; }
+        public string? TmpNumber { get; set; }
+        public string? TmpCode { get; set; }
+        public string? ProblemType { get; set; }
+        public string? Cavities { get; set; }
+        public string? SonProblemChanged { get; set; }
+    }
+}

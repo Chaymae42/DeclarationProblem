@@ -1,8 +1,7 @@
 ﻿// Commands/DisableDeclaration/DisableDeclarationCommandHandler.cs
-using Azure.Core;
+
 using Declaration.Domain.Interfaces;
 using MediatR;
-using System.Xml.Linq;
 
 namespace Declaration.Application.Features.Declarations.Commands.DisableDeclaration;
 

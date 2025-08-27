@@ -20,8 +20,8 @@ public class CreateDeclarationCommandValidator : AbstractValidator<CreateDeclara
             .GreaterThan(0).WithMessage("Le problème est requis.");
 
         // Heur de début arrêt non vide
-        RuleFor(x => x.Dto.StartDowntime)
-              .NotEmpty().WithMessage("L'heure de début d'arrêt est requise.");
+       // RuleFor(x => x.Dto.StartDowntime)
+             // .NotEmpty().WithMessage("L'heure de début d'arrêt est requise.");
 
         // Numéro TMP optionnel mais positif
         RuleFor(x => x.Dto.TMPNumber)

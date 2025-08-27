@@ -1,8 +1,4 @@
 ﻿// src/Core/Declaration.Application/Features/Lines/Queries/GetAllLines/GetAllLinesQueryHandler.cs
-using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
-using System.Collections.Generic;
 using Declaration.Application.Features.Lines.DTOs;
 using Declaration.Domain.Interfaces;
 using MediatR;

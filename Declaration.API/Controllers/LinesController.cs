@@ -15,14 +15,45 @@ namespace Declaration.API.Controllers;
 public class LinesController : ControllerBase
 {
     private readonly IMediator _mediator;
-    public LinesController(IMediator mediator) => _mediator = mediator;
+    private readonly ILogger<LinesController> _logger;
+    
+    public LinesController(IMediator mediator, ILogger<LinesController> logger)
+    {
+        _mediator = mediator;
+        _logger = logger;
+    }
 
-    // CREATE
     [HttpPost]
+    [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<int>> Create([FromBody] CreateLineDto dto, CancellationToken ct)
     {
-        var id = await _mediator.Send(new CreateLineCommand(dto), ct);
-        return CreatedAtAction(nameof(GetById), new { id }, id);
+        // ----- LOGGING DÉTAILLÉ DANS LE CONTRÔLEUR -----
+        _logger.LogInformation("CONTROLLER: Requête CreateLine reçue. DTO: {@Dto}", dto);
+        
+        if (dto == null)
+        {
+            _logger.LogWarning("CONTROLLER: DTO reçu est null");
+            return BadRequest("DTO ne peut pas être null");
+        }
+        
+        if (!ModelState.IsValid)
+        {
+            _logger.LogWarning("CONTROLLER: ModelState invalide: {@ModelState}", ModelState);
+            return BadRequest(ModelState);
+        }
+        
+        try
+        {
+            var id = await _mediator.Send(new CreateLineCommand(dto), ct);
+            _logger.LogInformation("CONTROLLER: Ligne créée avec succès, ID: {Id}", id);
+            return Ok(id);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "CONTROLLER: Erreur lors de la création de la ligne");
+            return StatusCode(500, "Erreur interne du serveur");
+        }
     }
 
     // UPDATE
