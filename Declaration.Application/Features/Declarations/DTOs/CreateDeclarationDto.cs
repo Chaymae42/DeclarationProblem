@@ -7,6 +7,8 @@ public class CreateDeclarationDto
     public int LineId { get; set; }
     public int ProblemId { get; set; }
 
-    public TimeOnly? StartDowntime { get; set; }
-    public string? TMPNumber { get; set; }
+    // StartDowntime est automatique - pas besoin de le recevoir du frontend
+    // public string? StartDowntime { get; set; }  // Supprimé car automatique
+    
+    public string? TmpNumber { get; set; }  // Nom harmonisé avec le frontend
 }

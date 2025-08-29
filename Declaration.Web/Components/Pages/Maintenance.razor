@@ -1,0 +1,304 @@
+@page "/maintenance"
+@using Radzen
+@using Radzen.Blazor
+@using Declaration.Web.ApiClient
+@inject ApiClient Api
+@inject NavigationManager Nav
+
+<PageTitle>Actions de Maintenance</PageTitle>
+
+<div class="container-fluid">
+    <div class="row mb-3">
+        <div class="col-12 d-flex justify-content-between align-items-center">
+            <h3><i class="bi bi-tools me-2"></i> Actions de Maintenance</h3>
+            <RadzenButton Text="Nouvelle Action" Icon="add" ButtonStyle="ButtonStyle.Primary" Click="@CreateNewMaintenanceAction" />
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(Error))
+    {
+        <RadzenAlert AlertStyle="AlertStyle.Danger" ShowCloseIcon="true" Close="@(() => Error = null)">
+            @Error
+        </RadzenAlert>
+    }
+
+    @if (!string.IsNullOrEmpty(Success))
+    {
+        <RadzenAlert AlertStyle="AlertStyle.Success" ShowCloseIcon="true" Close="@(() => Success = null)">
+            @Success
+        </RadzenAlert>
+    }
+
+    @if (Loading)
+    {
+        <div class="text-center">
+            <div class="spinner-border" role="status">
+                <span class="visually-hidden">Chargement...</span>
+            </div>
+            <p class="mt-2">Chargement des actions de maintenance...</p>
+        </div>
+    }
+    else
+    {
+        <!-- Filtres -->
+        <div class="card shadow-sm mb-4">
+            <div class="card-header">
+                <h6><i class="bi bi-funnel me-2"></i> Filtres</h6>
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-3">
+                        <RadzenLabel Text="Déclaration ID" />
+                        <RadzenTextBox @bind-Value="DeclarationFilter" 
+                                      Placeholder="Filtrer par déclaration..."
+                                      Change="@OnDeclarationFilterChanged"
+                                      class="w-100" />
+                    </div>
+                    <div class="col-md-3">
+                        <RadzenLabel Text="Type de défaut" />
+                        <RadzenDropDown TValue="int?" 
+                                       @bind-Value="DefectTypeFilter" 
+                                       Data="@DefectTypes" 
+                                       TextProperty="Name" 
+                                       ValueProperty="Id"
+                                       Placeholder="Tous les types"
+                                       AllowClear="true"
+                                       Change="@OnDefectTypeFilterChanged"
+                                       class="w-100" />
+                    </div>
+                    <div class="col-md-3">
+                        <RadzenLabel Text="Date" />
+                        <RadzenDatePicker @bind-Value="DateFilter" 
+                                         DateFormat="dd/MM/yyyy"
+                                         Placeholder="Filtrer par date..."
+                                         Change="@OnDateFilterChanged"
+                                         class="w-100" />
+                    </div>
+                    <div class="col-md-3 d-flex align-items-end">
+                        <RadzenButton Text="Réinitialiser" 
+                                     Icon="refresh" 
+                                     ButtonStyle="ButtonStyle.Secondary"
+                                     Click="@ResetFilters"
+                                     class="w-100" />
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tableau des actions de maintenance -->
+        <div class="card shadow-sm">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h6><i class="bi bi-table me-2"></i> Actions de Maintenance (@FilteredMaintenanceActions.Count)</h6>
+                <div>
+                    <RadzenButton Text="Actualiser" 
+                                 Icon="refresh" 
+                                 ButtonStyle="ButtonStyle.Info"
+                                 Click="@LoadMaintenanceActions"
+                                 Size="ButtonSize.Small" />
+                </div>
+            </div>
+            <div class="card-body">
+                <RadzenDataGrid TItem="MaintenanceActionDto" 
+                               Data="@FilteredMaintenanceActions" 
+                               AllowPaging="true" 
+                               PageSize="20"
+                               AllowSorting="true"
+                               AllowFiltering="true"
+                               FilterMode="FilterMode.Advanced"
+                               ShowColumnChooser="true"
+                               class="w-100">
+                    
+                    <!-- Colonne ID -->
+                    <RadzenDataGridColumn TItem="MaintenanceActionDto" Property="Id" Title="ID" Width="80px" />
+                    
+                    <!-- Colonne Déclaration ID -->
+                    <RadzenDataGridColumn TItem="MaintenanceActionDto" Property="DeclarationId" Title="Déclaration" Width="120px">
+                        <Template Context="action">
+                            <RadzenButton Text="@action.DeclarationId.ToString()" 
+                                         ButtonStyle="ButtonStyle.Info" 
+                                         Size="ButtonSize.Small"
+                                         Click="@(() => ViewDeclaration(action.DeclarationId))" />
+                        </Template>
+                    </RadzenDataGridColumn>
+                    
+                    <!-- Colonne Type de défaut -->
+                    <RadzenDataGridColumn TItem="MaintenanceActionDto" Property="DefectTypeId" Title="Type de défaut" Width="150px">
+                        <Template Context="action">
+                            @GetDefectTypeName(action.DefectTypeId)
+                        </Template>
+                    </RadzenDataGridColumn>
+                    
+                    <!-- Colonne N° TMP -->
+                    <RadzenDataGridColumn TItem="MaintenanceActionDto" Property="TmpNumber" Title="N° TMP" Width="120px" />
+                    
+                    <!-- Colonne Heure de réparation -->
+                    <RadzenDataGridColumn TItem="MaintenanceActionDto" Property="RepairTime" Title="Heure réparation" Width="150px">
+                        <Template Context="action">
+                            @(action.RepairTime?.ToString(@"hh\:mm") ?? "-")
+                        </Template>
+                    </RadzenDataGridColumn>
+                    
+                    <!-- Colonne Heure de fin -->
+                    <RadzenDataGridColumn TItem="MaintenanceActionDto" Property="EndTime" Title="Heure fin" Width="150px">
+                        <Template Context="action">
+                            @(action.EndTime?.ToString(@"hh\:mm") ?? "-")
+                        </Template>
+                    </RadzenDataGridColumn>
+                    
+                    <!-- Colonne Sonde changée -->
+                    <RadzenDataGridColumn TItem="MaintenanceActionDto" Property="ProbeChanged" Title="Sonde" Width="100px">
+                        <Template Context="action">
+                            @if (action.ProbeChanged.HasValue)
+                            {
+                                <RadzenBadge BadgeStyle="@(action.ProbeChanged.Value ? BadgeStyle.Success : BadgeStyle.Warning)" 
+                                            Text="@(action.ProbeChanged.Value ? "Oui" : "Non")" />
+                            }
+                        </Template>
+                    </RadzenDataGridColumn>
+                    
+                    <!-- Colonne Actions -->
+                    <RadzenDataGridColumn TItem="MaintenanceActionDto" Title="Actions" Width="150px" TextAlign="TextAlign.Center">
+                        <Template Context="action">
+                            <div class="btn-group" role="group">
+                                <RadzenButton Icon="visibility" 
+                                             ButtonStyle="ButtonStyle.Info" 
+                                             Size="ButtonSize.Small"
+                                             Title="Voir détails"
+                                             Click="@(() => ViewMaintenanceAction(action.Id))" />
+                                <RadzenButton Icon="edit" 
+                                             ButtonStyle="ButtonStyle.Warning" 
+                                             Size="ButtonSize.Small"
+                                             Title="Modifier"
+                                             Click="@(() => EditMaintenanceAction(action.Id))" />
+                            </div>
+                        </Template>
+                    </RadzenDataGridColumn>
+                </RadzenDataGrid>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private bool Loading = true;
+    private string? Error;
+    private string? Success;
+    
+    private List<MaintenanceActionDto> AllMaintenanceActions = new();
+    private List<MaintenanceActionDto> FilteredMaintenanceActions = new();
+    private List<DefectTypeOption> DefectTypes = new();
+    
+    // Filtres
+    private string DeclarationFilter = string.Empty;
+    private int? DefectTypeFilter;
+    private DateTime? DateFilter;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadMaintenanceActions();
+        await LoadDefectTypes();
+    }
+
+    private async Task LoadMaintenanceActions()
+    {
+        try
+        {
+            Loading = true;
+            StateHasChanged();
+            
+            var result = await Api.MaintenanceActions_GetAllAsync();
+            AllMaintenanceActions = result?.ToList() ?? new();
+            
+            ApplyFilters();
+        }
+        catch (Exception ex)
+        {
+            Error = $"Erreur lors du chargement: {ex.Message}";
+        }
+        finally
+        {
+            Loading = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task LoadDefectTypes()
+    {
+        try
+        {
+            var defectTypes = await Api.DefectTypes_GetAllAsync();
+            DefectTypes = defectTypes?.Select(dt => new DefectTypeOption 
+            { 
+                Id = dt.Id, 
+                Name = dt.Name ?? $"Type {dt.Id}" 
+            }).ToList() ?? new();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Erreur lors du chargement des types de défauts: {ex.Message}");
+        }
+    }
+
+    private void ApplyFilters()
+    {
+        var query = AllMaintenanceActions.AsQueryable();
+        
+        if (!string.IsNullOrWhiteSpace(DeclarationFilter))
+        {
+            if (int.TryParse(DeclarationFilter, out int declarationId))
+            {
+                query = query.Where(m => m.DeclarationId == declarationId);
+            }
+        }
+        
+        if (DefectTypeFilter.HasValue)
+        {
+            query = query.Where(m => m.DefectTypeId == DefectTypeFilter.Value);
+        }
+        
+        if (DateFilter.HasValue)
+        {
+            var filterDate = DateFilter.Value.Date;
+            // Note: MaintenanceActionDto n'a pas de date, on pourrait filtrer par la date de la déclaration
+        }
+        
+        FilteredMaintenanceActions = query.ToList();
+    }
+
+    private void OnDeclarationFilterChanged() => ApplyFilters();
+    private void OnDefectTypeFilterChanged() => ApplyFilters();
+    private void OnDateFilterChanged() => ApplyFilters();
+
+    private void ResetFilters()
+    {
+        DeclarationFilter = string.Empty;
+        DefectTypeFilter = null;
+        DateFilter = null;
+        ApplyFilters();
+    }
+
+    private void CreateNewMaintenanceAction()
+    {
+        // Rediriger vers la création d'une action de maintenance
+        // Note: Il faudrait d'abord sélectionner une déclaration
+        Nav.NavigateTo("/declarations");
+    }
+
+    private void ViewDeclaration(int declarationId) => Nav.NavigateTo($"/declarations/{declarationId}/details");
+
+    private void ViewMaintenanceAction(int actionId) => Nav.NavigateTo($"/maintenance/{actionId}");
+
+    private void EditMaintenanceAction(int actionId) => Nav.NavigateTo($"/maintenance/{actionId}/edit");
+
+    private string GetDefectTypeName(int defectTypeId)
+    {
+        var defectType = DefectTypes.FirstOrDefault(dt => dt.Id == defectTypeId);
+        return defectType?.Name ?? $"Type {defectTypeId}";
+    }
+
+    public class DefectTypeOption
+    {
+        public int Id { get; set; }
+        public string Name { get; set; } = string.Empty;
+    }
+}

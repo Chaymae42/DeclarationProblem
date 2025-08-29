@@ -1,0 +1,140 @@
+@page "/maintenance-actions"
+@using Radzen
+@using Radzen.Blazor
+@using Declaration.Web.ApiClient
+@inject ApiClient Api
+@inject NavigationManager Nav
+
+<PageTitle>Actions de Maintenance</PageTitle>
+
+<div class="container-fluid">
+    <div class="row mb-3">
+        <div class="col-12 d-flex justify-content-between align-items-center">
+            <h3><i class="bi bi-tools me-2"></i> Actions de Maintenance</h3>
+            <button class="btn btn-outline-secondary" @onclick="GoBack">
+                <i class="bi bi-arrow-left"></i> Retour
+            </button>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(Error))
+    {
+        <div class="alert alert-danger">@Error</div>
+    }
+
+    @if (!string.IsNullOrEmpty(Success))
+    {
+        <div class="alert alert-success">@Success</div>
+    }
+
+    @if (Loading)
+    {
+        <div class="text-center">
+            <div class="spinner-border" role="status">
+                <span class="visually-hidden">Chargement...</span>
+            </div>
+            <p class="mt-2">Chargement des déclarations...</p>
+        </div>
+    }
+    else
+    {
+        <!-- Tableau des Déclarations -->
+        <div class="card shadow-sm">
+            <div class="card-header">
+                <h6><i class="bi bi-table me-2"></i> Déclarations Disponibles pour Maintenance</h6>
+            </div>
+            <div class="card-body">
+                <RadzenDataGrid Data="@declarations" 
+                               TItem="DeclarationDto" 
+                               AllowPaging="true" 
+                               AllowSorting="true" 
+                               PageSize="15"
+                               class="w-100">
+                    <Columns>
+                        <RadzenDataGridColumn Property="LineName" Title="Ligne" Width="200px" />
+                        
+                        <RadzenDataGridColumn Property="ProblemName" Title="Problème" Width="250px" />
+                        
+                        <RadzenDataGridColumn Property="TeamLeader" Title="Chef de Ligne" Width="180px" />
+                        
+                        <RadzenDataGridColumn Property="DeclarationDate" Title="Date de Déclaration" 
+                                             FormatString="{0:dd/MM/yyyy HH:mm}" Width="180px" />
+                        
+                        <RadzenDataGridColumn Property="TmpNumber" Title="N° TMP" Width="120px" />
+                        
+                        <RadzenDataGridColumn Title="Actions" Width="120px" TextAlign="TextAlign.Center" Frozen="true">
+                            <Template Context="decl">
+                                <RadzenButton Icon="edit"
+                                             ButtonStyle="ButtonStyle.Primary"
+                                             Size="ButtonSize.Small"
+                                             Text="Éditer"
+                                             Click="@(() => EditMaintenanceAction(decl))" />
+                            </Template>
+                        </RadzenDataGridColumn>
+                    </Columns>
+                </RadzenDataGrid>
+            </div>
+        </div>
+
+        <!-- Résumé -->
+        <div class="card shadow-sm mt-4">
+            <div class="card-header">
+                <h6><i class="bi bi-info-circle me-2"></i> Résumé</h6>
+            </div>
+            <div class="card-body">
+                <div class="row text-center">
+                    <div class="col-md-6">
+                        <h4 class="text-info">@declarations.Count</h4>
+                        <p class="text-muted">Total déclarations</p>
+                    </div>
+                    <div class="col-md-6">
+                        <h4 class="text-success">@declarations.Count</h4>
+                        <p class="text-muted">Déclarations disponibles</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private bool Loading = true;
+    private string? Error;
+    private string? Success;
+    
+    private List<DeclarationDto> declarations = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadDeclarations();
+    }
+
+    private async Task LoadDeclarations()
+    {
+        try
+        {
+            Loading = true;
+            StateHasChanged();
+            
+            var declarationsResult = await Api.Declarations_GetAllAsync();
+            declarations = declarationsResult?.ToList() ?? new();
+        }
+        catch (Exception ex)
+        {
+            Error = $"Erreur lors du chargement des déclarations: {ex.Message}";
+        }
+        finally
+        {
+            Loading = false;
+            StateHasChanged();
+        }
+    }
+
+    private void EditMaintenanceAction(DeclarationDto declaration)
+    {
+        // Navigation vers la création d'action de maintenance avec l'ID de la déclaration
+        Nav.NavigateTo($"/actionmaintenances/create?declarationId={declaration.Id}");
+    }
+
+    private void GoBack() => Nav.NavigateTo("/declarations");
+}

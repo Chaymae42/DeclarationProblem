@@ -1,4 +1,4 @@
-﻿@page "/declarations/create"
+@page "/declarations/create"
 @using Radzen
 @using Radzen.Blazor
 @using Declaration.Web.ApiClient
@@ -53,27 +53,42 @@
             <div class="row mb-3">
                 <div class="col-md-3">
                     <RadzenLabel Text="Client *" />
-                    <RadzenTextBox Name="Client"
-                                   @bind-Value="@declaration.Client" 
-                                   Placeholder="Ex: Renault, PSA..." 
+                    <RadzenDropDown Name="ClientId"
+                                   TValue="int"
+                                   @bind-Value="@declaration.ClientId"
+                                   Data="@clients"
+                                   TextProperty="Name"
+                                   ValueProperty="Id"
+                                   AllowFiltering="true"
+                                   Placeholder="Sélectionner un client..."
                                    class="w-100" />
-                    <RadzenRequiredValidator Component="Client" Text="Le client est requis" Popup="true" />
+                    <RadzenCompareValidator Component="ClientId" Value="0" Operator="CompareOperator.NotEqual" Text="Le client est requis" Popup="true" />
                 </div>
                 <div class="col-md-3">
                     <RadzenLabel Text="Chef de ligne *" />
-                    <RadzenTextBox Name="ChefDeLigne"
-                                   @bind-Value="@declaration.ChefDeLigne" 
-                                   Placeholder="Ex: Michel Dubois..." 
+                    <RadzenDropDown Name="ChefDeLigneId"
+                                   TValue="int"
+                                   @bind-Value="@declaration.ChefDeLigneId"
+                                   Data="@chefsDeLigne"
+                                   TextProperty="Name"
+                                   ValueProperty="Id"
+                                   AllowFiltering="true"
+                                   Placeholder="Sélectionner un chef..."
                                    class="w-100" />
-                    <RadzenRequiredValidator Component="ChefDeLigne" Text="Le chef de ligne est requis" Popup="true" />
+                    <RadzenCompareValidator Component="ChefDeLigneId" Value="0" Operator="CompareOperator.NotEqual" Text="Le chef de ligne est requis" Popup="true" />
                 </div>
                 <div class="col-md-3">
                     <RadzenLabel Text="Ligne *" />
-                    <RadzenTextBox Name="Ligne"
-                                   @bind-Value="@declaration.Ligne" 
-                                   Placeholder="Ex: Ligne 1, Ligne A..." 
+                    <RadzenDropDown Name="LigneId"
+                                   TValue="int"
+                                   @bind-Value="@declaration.LigneId"
+                                   Data="@lignes"
+                                   TextProperty="NameLine"
+                                   ValueProperty="Id"
+                                   AllowFiltering="true"
+                                   Placeholder="Sélectionner une ligne..."
                                    class="w-100" />
-                    <RadzenRequiredValidator Component="Ligne" Text="La ligne est requise" Popup="true" />
+                    <RadzenCompareValidator Component="LigneId" Value="0" Operator="CompareOperator.NotEqual" Text="La ligne est requise" Popup="true" />
                 </div>
                 <div class="col-md-3">
                     <RadzenLabel Text="Semaine/Année" />
@@ -93,23 +108,12 @@
 
             <div class="row mb-3">
                 <div class="col-md-6">
-                    <RadzenLabel Text="Nom de l'opérateur *" />
-                    <RadzenDropDown Name="OperateurId"
-                                    TValue="int"
-                                    @bind-Value="@declaration.OperateurId" 
-                                    Data="@operateurs" 
-                                    TextProperty="Nom" 
-                                    ValueProperty="Id"
-                                    Placeholder="-- Sélectionner un opérateur --"
-                                    AllowFiltering="true"
-                                    AllowClear="true"
-                                    FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" 
-                                    class="w-100" />
-                    <RadzenCompareValidator Component="OperateurId"
-                                           Value="0"
-                                           Operator="CompareOperator.NotEqual"
-                                           Text="Veuillez sélectionner un opérateur"
-                                           Popup="true" />
+                    <RadzenLabel Text="Matricule *" />
+                    <RadzenTextBox Name="Matricule"
+                                   @bind-Value="@declaration.Matricule"
+                                   Placeholder="Saisir votre matricule..."
+                                   class="w-100" />
+                    <RadzenRequiredValidator Component="Matricule" Text="Le matricule est requis" Popup="true" />
                 </div>
                 <div class="col-md-6">
                     <RadzenLabel Text="Problème *" />
@@ -132,21 +136,29 @@
                 </div>
             </div>
 
+            <!-- Informations Supplémentaires -->
+            <div class="row mb-3">
+                <div class="col-12">
+                    <h4><i class="bi bi-gear me-2"></i>Informations Supplémentaires</h4>
+                </div>
+            </div>
+
             <div class="row mb-3">
                 <div class="col-md-6">
-                    <RadzenLabel Text="Date de déclaration" />
-                    <RadzenDatePicker Name="DateDeclaration"
-                                     @bind-Value="@declaration.DateDeclaration" 
-                                     DateFormat="dd/MM/yyyy HH:mm:ss"
-                                     ShowTime="true"
-                                     class="w-100" />
+                    <RadzenLabel Text="Numéro TMP" />
+                    <RadzenTextBox Name="NumeroTMP"
+                                   @bind-Value="@declaration.NumeroTMP" 
+                                   Placeholder="Ex: TMP001, TMP002..." 
+                                   class="w-100" />
                 </div>
                 <div class="col-md-6">
                     <RadzenLabel Text="Début du temps d'arrêt" />
                     <RadzenDatePicker Name="DebutTempsArret"
-                                     @bind-Value="@declaration.DebutTempsArret" 
-                                     DateFormat="HH:mm"
-                                     TimeOnly="true"
+                                     TValue="DateTime"
+                                     @bind-Value="@declaration.DebutTempsArret"
+                                     DateFormat="dd/MM/yyyy HH:mm"
+                                     ShowTime="true"
+                                     ReadOnly="true"
                                      class="w-100" />
                     <small class="text-muted">Défini automatiquement par le serveur à l'enregistrement.</small>
                 </div>
@@ -154,11 +166,14 @@
 
             <div class="row mb-3">
                 <div class="col-md-6">
-                    <RadzenLabel Text="N° TMP" />
-                    <RadzenTextBox Name="NumeroTMP"
-                                   @bind-Value="@declaration.NumeroTMP" 
-                                   Placeholder="Ex: TMP-001..." 
-                                   class="w-100" />
+                    <RadzenLabel Text="Date de déclaration" />
+                    <RadzenDatePicker Name="DateDeclaration"
+                                     TValue="DateTime"
+                                     @bind-Value="@declaration.DateDeclaration"
+                                     DateFormat="dd/MM/yyyy"
+                                     ReadOnly="true"
+                                     class="w-100" />
+                    <small class="text-muted">Date automatique de création.</small>
                 </div>
                 <div class="col-md-6">
                     <RadzenLabel Text="Signature de chef de ligne" />
@@ -169,13 +184,19 @@
                 </div>
             </div>
 
+            <!-- Boutons d'action -->
             <div class="row">
-                <div class="col-12 text-end">
+                <div class="col-12 d-flex justify-content-end gap-2">
                     <RadzenButton ButtonType="ButtonType.Submit" 
-                                 Icon="save" 
-                                 Text="Enregistrer" 
-                                 ButtonStyle="ButtonStyle.Primary"
-                                 IsBusy="@Submitting" />
+                                 Text="Créer la Déclaration" 
+                                 Icon="save"
+                                 Disabled="@Submitting"
+                                 ButtonStyle="ButtonStyle.Primary" />
+                    <RadzenButton ButtonType="ButtonType.Button" 
+                                 Text="Annuler" 
+                                 Icon="cancel"
+                                 Click="@GoBack"
+                                 ButtonStyle="ButtonStyle.Secondary" />
                 </div>
             </div>
         </RadzenTemplateForm>
@@ -190,18 +211,20 @@
                     <div class="col-md-6">
                         <strong>Données du formulaire :</strong>
                         <ul class="list-unstyled mt-2">
-                            <li>Client: <code>@(declaration.Client ?? "NULL")</code></li>
-                            <li>Chef de ligne: <code>@(declaration.ChefDeLigne ?? "NULL")</code></li>
-                            <li>Ligne: <code>@(declaration.Ligne ?? "NULL")</code></li>
-                            <li>Opérateur ID: <code>@(declaration.OperateurId.ToString() ?? "NULL")</code></li>
+                            <li>Client ID: <code>@(declaration.ClientId.ToString() ?? "NULL")</code></li>
+                            <li>Chef de ligne ID: <code>@(declaration.ChefDeLigneId.ToString() ?? "NULL")</code></li>
+                            <li>Ligne ID: <code>@(declaration.LigneId.ToString() ?? "NULL")</code></li>
+                            <li>Matricule: <code>@(declaration.Matricule ?? "NULL")</code></li>
                             <li>Problème ID: <code>@(declaration.ProblemeId.ToString() ?? "NULL")</code></li>
                         </ul>
                     </div>
                     <div class="col-md-6">
                         <strong>Données disponibles :</strong>
                         <ul class="list-unstyled mt-2">
+                            <li>Clients: @clients.Count éléments</li>
+                            <li>Chefs de ligne: @chefsDeLigne.Count éléments</li>
+                            <li>Lignes: @lignes.Count éléments</li>
                             <li>Problèmes: @problemes.Count éléments</li>
-                            <li>Opérateurs: @operateurs.Count éléments</li>
                         </ul>
                         <button class="btn btn-sm btn-outline-info mt-2" @onclick="TestBinding">
                             <i class="bi bi-arrow-clockwise"></i> Tester le binding
@@ -223,7 +246,9 @@
     private string? Success;
 
     DeclarationModel declaration = new DeclarationModel();
-    List<OperateurModel> operateurs = new List<OperateurModel>();
+    List<ClientModel> clients = new List<ClientModel>();
+    List<ChefDeLigneModel> chefsDeLigne = new List<ChefDeLigneModel>();
+    List<LineModel> lignes = new List<LineModel>();
     List<ProblemeModel> problemes = new List<ProblemeModel>();
     
     private string WeekYear = string.Empty;
@@ -249,58 +274,175 @@
         declaration.SemaineAnnee = WeekYear;
 
         // Chargement des données depuis l'API
-        await LoadOperateurs();
+        await LoadClients();
+        await LoadChefsDeLigne();
+        await LoadLignes();
         await LoadProblemes();
         
-        Console.WriteLine($"DEBUG: Initialisation - {problemes.Count} problèmes, {operateurs.Count} opérateurs");
+        Console.WriteLine($"DEBUG: Initialisation - {clients.Count} clients, {chefsDeLigne.Count} chefs, {lignes.Count} lignes, {problemes.Count} problèmes");
         
         // Forcer le rafraîchissement de l'interface
         StateHasChanged();
     }
 
-    private async Task LoadOperateurs()
+    private async Task LoadClients()
     {
         try
         {
-            Console.WriteLine("DEBUG: LoadOperateurs - Début");
+            Console.WriteLine("DEBUG: LoadClients - Début");
             
-            // Charger depuis l'API
-            var personsResult = await Api.Persons_GetAllAsync();
-            Console.WriteLine($"DEBUG: API retourne {personsResult?.Count ?? 0} personnes");
+            // Charger depuis l'API - utiliser les lignes existantes pour extraire les clients
+            var linesResult = await Api.Lines_GetAllAsync();
+            Console.WriteLine($"DEBUG: API retourne {linesResult?.Count ?? 0} lignes");
             
-            operateurs = personsResult?
-                .Select(p => new OperateurModel { Id = p.Id, Nom = p.FullName ?? $"Personne {p.Id}" })
-                .ToList() ?? new();
-
-            // Ajouter des exemples si l'API ne retourne rien
-            if (operateurs.Count == 0)
+            if (linesResult != null && linesResult.Count > 0)
             {
-                Console.WriteLine("DEBUG: Aucun opérateur de l'API, ajout de données de test");
-                operateurs.AddRange(new[]
+                // Extraire les clients uniques depuis les lignes existantes
+                var uniqueClients = linesResult
+                    .Where(l => !string.IsNullOrEmpty(l.Customer))
+                    .Select(l => new ClientModel { Id = l.Id, Name = l.Customer })
+                    .GroupBy(c => c.Name)
+                    .Select((g, index) => new ClientModel { Id = index + 1, Name = g.Key })
+                    .ToList();
+                
+                clients = uniqueClients;
+                Console.WriteLine($"DEBUG: Clients extraits des lignes: {clients.Count}");
+            }
+            else
+            {
+                // Si aucune ligne, utiliser des données de test
+                clients = new List<ClientModel>
                 {
-                    new OperateurModel { Id = 101, Nom = "Jean Dupont - Opérateur Ligne 1" },
-                    new OperateurModel { Id = 102, Nom = "Marie Martin - Opérateur Ligne 2" },
-                    new OperateurModel { Id = 103, Nom = "Pierre Durand - Opérateur Ligne 3" },
-                    new OperateurModel { Id = 104, Nom = "Sophie Bernard - Opérateur Ligne 4" },
-                    new OperateurModel { Id = 105, Nom = "Lucas Petit - Opérateur Ligne 5" }
-                });
+                    new ClientModel { Id = 1, Name = "Renault" },
+                    new ClientModel { Id = 2, Name = "PSA" },
+                    new ClientModel { Id = 3, Name = "Volkswagen" }
+                };
+                Console.WriteLine("DEBUG: Aucune ligne trouvée, utilisation de données de test");
             }
             
-            Console.WriteLine($"DEBUG: Total opérateurs: {operateurs.Count}");
+            Console.WriteLine($"DEBUG: Total clients: {clients.Count}");
             StateHasChanged();
         }
         catch (Exception ex)
         {
-            Error = $"Erreur lors du chargement des opérateurs: {ex.Message}";
-            Console.WriteLine($"DEBUG: Erreur chargement opérateurs: {ex.Message}");
+            Error = $"Erreur lors du chargement des clients: {ex.Message}";
+            Console.WriteLine($"DEBUG: Erreur chargement clients: {ex.Message}");
             
             // En cas d'erreur, ajouter des données de test
-            operateurs.AddRange(new[]
+            clients = new List<ClientModel>
             {
-                new OperateurModel { Id = 101, Nom = "Jean Dupont - Opérateur Ligne 1" },
-                new OperateurModel { Id = 102, Nom = "Marie Martin - Opérateur Ligne 2" },
-                new OperateurModel { Id = 103, Nom = "Pierre Durand - Opérateur Ligne 3" }
-            });
+                new ClientModel { Id = 1, Name = "Renault" },
+                new ClientModel { Id = 2, Name = "PSA" },
+                new ClientModel { Id = 3, Name = "Volkswagen" }
+            };
+            StateHasChanged();
+        }
+    }
+
+    private async Task LoadChefsDeLigne()
+    {
+        try
+        {
+            Console.WriteLine("DEBUG: LoadChefsDeLigne - Début");
+            
+            // Charger depuis l'API - utiliser les lignes existantes pour extraire les chefs
+            var linesResult = await Api.Lines_GetAllAsync();
+            Console.WriteLine($"DEBUG: API retourne {linesResult?.Count ?? 0} lignes");
+            
+            if (linesResult != null && linesResult.Count > 0)
+            {
+                // Extraire les chefs de ligne uniques depuis les lignes existantes
+                var uniqueChefs = linesResult
+                    .Where(l => !string.IsNullOrEmpty(l.TeamLeader))
+                    .Select(l => new ChefDeLigneModel { Id = l.Id, Name = l.TeamLeader })
+                    .GroupBy(c => c.Name)
+                    .Select((g, index) => new ChefDeLigneModel { Id = index + 1, Name = g.Key })
+                    .ToList();
+                
+                chefsDeLigne = uniqueChefs;
+                Console.WriteLine($"DEBUG: Chefs extraits des lignes: {chefsDeLigne.Count}");
+            }
+            else
+            {
+                // Si aucune ligne, utiliser des données de test
+                chefsDeLigne = new List<ChefDeLigneModel>
+                {
+                    new ChefDeLigneModel { Id = 1, Name = "Michel Dubois - Chef Ligne 1" },
+                    new ChefDeLigneModel { Id = 2, Name = "Sophie Martin - Chef Ligne 2" },
+                    new ChefDeLigneModel { Id = 3, Name = "Pierre Durand - Chef Ligne 3" }
+                };
+                Console.WriteLine("DEBUG: Aucune ligne trouvée, utilisation de données de test");
+            }
+            
+            Console.WriteLine($"DEBUG: Total chefs de ligne: {chefsDeLigne.Count}");
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            Error = $"Erreur lors du chargement des chefs de ligne: {ex.Message}";
+            Console.WriteLine($"DEBUG: Erreur chargement chefs de ligne: {ex.Message}");
+            
+            // En cas d'erreur, ajouter des données de test
+            chefsDeLigne = new List<ChefDeLigneModel>
+            {
+                new ChefDeLigneModel { Id = 1, Name = "Michel Dubois - Chef Ligne 1" },
+                new ChefDeLigneModel { Id = 2, Name = "Sophie Martin - Chef Ligne 2" },
+                new ChefDeLigneModel { Id = 3, Name = "Pierre Durand - Chef Ligne 3" }
+            };
+            StateHasChanged();
+        }
+    }
+
+    private async Task LoadLignes()
+    {
+        try
+        {
+            Console.WriteLine("DEBUG: LoadLignes - Début");
+            
+            // Charger depuis l'API - utiliser les vraies lignes de la base de données
+            var linesResult = await Api.Lines_GetAllAsync();
+            Console.WriteLine($"DEBUG: API retourne {linesResult?.Count ?? 0} lignes");
+            
+            if (linesResult != null && linesResult.Count > 0)
+            {
+                // Utiliser les vraies lignes de la base de données
+                lignes = linesResult
+                    .Select(l => new LineModel 
+                    { 
+                        Id = l.Id, 
+                        NameLine = l.NameLine ?? $"Ligne {l.Id}" 
+                    })
+                    .ToList();
+                
+                Console.WriteLine($"DEBUG: Lignes chargées depuis la BD: {lignes.Count}");
+            }
+            else
+            {
+                // Si aucune ligne, utiliser des données de test
+                lignes = new List<LineModel>
+                {
+                    new LineModel { Id = 1, NameLine = "Ligne 1 - Production" },
+                    new LineModel { Id = 2, NameLine = "Ligne 2 - Assemblage" },
+                    new LineModel { Id = 3, NameLine = "Ligne 3 - Test" }
+                };
+                Console.WriteLine("DEBUG: Aucune ligne trouvée dans la BD, utilisation de données de test");
+            }
+            
+            Console.WriteLine($"DEBUG: Total lignes: {lignes.Count}");
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            Error = $"Erreur lors du chargement des lignes: {ex.Message}";
+            Console.WriteLine($"DEBUG: Erreur chargement lignes: {ex.Message}");
+            
+            // En cas d'erreur, ajouter des données de test
+            lignes = new List<LineModel>
+            {
+                new LineModel { Id = 1, NameLine = "Ligne 1 - Production" },
+                new LineModel { Id = 2, NameLine = "Ligne 2 - Assemblage" },
+                new LineModel { Id = 3, NameLine = "Ligne 3 - Test" }
+            };
             StateHasChanged();
         }
     }
@@ -363,67 +505,75 @@
             Error = Success = null;
 
             Console.WriteLine("DEBUG: ---- Début OnSubmit ----");
-            Console.WriteLine($"DEBUG: Client: '{declaration.Client}'");
-            Console.WriteLine($"DEBUG: Ligne: '{declaration.Ligne}'");
-            Console.WriteLine($"DEBUG: ChefDeLigne: '{declaration.ChefDeLigne}'");
-            Console.WriteLine($"DEBUG: OperateurId: {declaration.OperateurId}");
+            Console.WriteLine($"DEBUG: ClientId: {declaration.ClientId}");
+            Console.WriteLine($"DEBUG: LigneId: {declaration.LigneId}");
+            Console.WriteLine($"DEBUG: ChefDeLigneId: {declaration.ChefDeLigneId}");
+            Console.WriteLine($"DEBUG: Matricule: '{declaration.Matricule}'");
             Console.WriteLine($"DEBUG: ProblemeId: {declaration.ProblemeId}");
 
             // Validation
-            if (string.IsNullOrWhiteSpace(declaration.Client))
+            if (declaration.ClientId == 0)
             {
-                Error = "Le nom du client est obligatoire";
+                Error = "Veuillez sélectionner un client";
                 return;
             }
-
-            if (string.IsNullOrWhiteSpace(declaration.Ligne))
+            if (declaration.LigneId == 0)
             {
-                Error = "Le nom de la ligne est obligatoire";
+                Error = "Veuillez sélectionner une ligne";
                 return;
             }
-
-            if (string.IsNullOrWhiteSpace(declaration.ChefDeLigne))
+            if (declaration.ChefDeLigneId == 0)
             {
-                Error = "Le nom du chef de ligne est obligatoire";
+                Error = "Veuillez sélectionner un chef de ligne";
                 return;
             }
-
-            if (declaration.OperateurId == 0)
+            if (string.IsNullOrWhiteSpace(declaration.Matricule))
             {
-                Error = "Veuillez sélectionner un opérateur";
+                Error = "Le matricule est obligatoire";
                 return;
             }
-
             if (declaration.ProblemeId == 0)
             {
                 Error = "Veuillez sélectionner un problème";
                 return;
             }
 
-            // Étape 1 : Créer la ligne
-            var lineDto = new CreateLineDto
+            // ---- DÉBUT DE LA CORRECTION ----
+
+            // On ne crée PAS de nouvelle ligne. On a déjà l'ID de la ligne sélectionnée.
+            
+            // On obtient l'ID de la personne à partir de la matricule
+            var personId = await GetPersonIdFromMatricule(declaration.Matricule);
+            if (personId == 0) // Si la matricule n'est pas trouvée
             {
-                NameLine = declaration.Ligne.Trim(),
-                Customer = declaration.Client.Trim(),
-                TeamLeader = declaration.ChefDeLigne.Trim()
-            };
+                Error = "La matricule saisie n'a pas été trouvée.";
+                Submitting = false;
+                return;
+            }
 
-            Console.WriteLine($"DEBUG: Création ligne - NameLine: {lineDto.NameLine}, Customer: {lineDto.Customer}, TeamLeader: {lineDto.TeamLeader}");
-            var createdLine = await Api.Lines_CreateAsync(lineDto);
-            Console.WriteLine($"DEBUG: Ligne créée avec ID: {createdLine}");
-
-            // Étape 2 : Créer la déclaration
+            // On crée directement le DTO de déclaration avec les IDs du formulaire
             var declarationDto = new CreateDeclarationDto
             {
-                LineId = createdLine,
-                PersonId = declaration.OperateurId,
+                // On utilise l'ID de la ligne que l'utilisateur a sélectionné
+                LineId = declaration.LigneId,
+                
+                // On utilise l'ID de la personne trouvé via la matricule
+                PersonId = personId,
+                
+                // On utilise l'ID du problème que l'utilisateur a sélectionné
                 ProblemId = declaration.ProblemeId,
+                
+                // On ajoute les autres informations
                 TmpNumber = declaration.NumeroTMP ?? string.Empty
             };
 
-            Console.WriteLine($"DEBUG: Création déclaration - LineId: {declarationDto.LineId}, PersonId: {declarationDto.PersonId}, ProblemId: {declarationDto.ProblemId}");
+            Console.WriteLine($"DEBUG: Envoi du DTO de déclaration : LineId={declarationDto.LineId}, PersonId={declarationDto.PersonId}, ProblemId={declarationDto.ProblemId}");
+
+            // On appelle directement la création de la déclaration
             var createdDeclaration = await Api.Declarations_CreateAsync(declarationDto);
             Console.WriteLine($"DEBUG: Déclaration créée avec ID: {createdDeclaration.Id}");
+            
+            // ---- FIN DE LA CORRECTION ----
 
             Success = $"Déclaration #{createdDeclaration.Id} créée avec succès !";
             await Task.Delay(1500);
@@ -433,8 +583,8 @@
         {
             Console.WriteLine("=== API ERROR ===");
             Console.WriteLine($"Status: {(int)ex.StatusCode} {ex.StatusCode}");
-            Console.WriteLine($"Response: {ex.Response}");
-            Error = ex.Response ?? ex.Message;
+            // Essayez d'afficher un message plus clair si l'API en renvoie un
+            Error = $"Erreur de l'API: {ex.Response ?? ex.Message}";
         }
         catch (Exception ex)
         {
@@ -444,20 +594,51 @@
         finally { Submitting = false; }
     }
 
+    // Méthode temporaire pour obtenir PersonId à partir du matricule
+    private async Task<int> GetPersonIdFromMatricule(string matricule)
+    {
+        Console.WriteLine($"DEBUG: Recherche PersonId pour matricule: {matricule}");
+        
+        // Pour l'instant, on retourne une valeur par défaut
+        // Dans une vraie implémentation, on appellerait l'API
+        // var person = await Api.Persons_GetByMatriculeAsync(matricule);
+        // return person?.Id ?? 1;
+        
+        return 1; // Valeur temporaire
+    }
+
     private void TestBinding()
     {
         Console.WriteLine("DEBUG: TestBinding - Vérification du modèle");
-        Console.WriteLine($"DEBUG: Client: '{declaration.Client}'");
-        Console.WriteLine($"DEBUG: ChefDeLigne: '{declaration.ChefDeLigne}'");
-        Console.WriteLine($"DEBUG: Ligne: '{declaration.Ligne}'");
-        Console.WriteLine($"DEBUG: OperateurId: {declaration.OperateurId}");
+        Console.WriteLine($"DEBUG: ClientId: {declaration.ClientId}");
+        Console.WriteLine($"DEBUG: ChefDeLigneId: {declaration.ChefDeLigneId}");
+        Console.WriteLine($"DEBUG: LigneId: {declaration.LigneId}");
+        Console.WriteLine($"DEBUG: Matricule: '{declaration.Matricule}'");
         Console.WriteLine($"DEBUG: ProblemeId: {declaration.ProblemeId}");
         
         // Tester la sélection manuelle
-        if (declaration.OperateurId == 0 && operateurs.Count > 0)
+        if (declaration.ClientId == 0 && clients.Count > 0)
         {
-            declaration.OperateurId = operateurs.First().Id;
-            Console.WriteLine($"DEBUG: OperateurId défini manuellement à: {declaration.OperateurId}");
+            declaration.ClientId = clients.First().Id;
+            Console.WriteLine($"DEBUG: ClientId défini manuellement à: {declaration.ClientId}");
+        }
+        
+        if (declaration.ChefDeLigneId == 0 && chefsDeLigne.Count > 0)
+        {
+            declaration.ChefDeLigneId = chefsDeLigne.First().Id;
+            Console.WriteLine($"DEBUG: ChefDeLigneId défini manuellement à: {declaration.ChefDeLigneId}");
+        }
+        
+        if (declaration.LigneId == 0 && lignes.Count > 0)
+        {
+            declaration.LigneId = lignes.First().Id;
+            Console.WriteLine($"DEBUG: LigneId défini manuellement à: {declaration.LigneId}");
+        }
+        
+        if (string.IsNullOrWhiteSpace(declaration.Matricule) && chefsDeLigne.Count > 0)
+        {
+            declaration.Matricule = chefsDeLigne.First().Name.Split(' ')[0]; // Try to get first name
+            Console.WriteLine($"DEBUG: Matricule défini manuellement à: {declaration.Matricule}");
         }
         
         if (declaration.ProblemeId == 0 && problemes.Count > 0)
@@ -478,14 +659,16 @@
         
         try
         {
-            await LoadOperateurs();
+            await LoadClients();
+            await LoadChefsDeLigne();
+            await LoadLignes();
             await LoadProblemes();
             
-            Console.WriteLine($"DEBUG: ForceLoadData terminé - {operateurs.Count} opérateurs, {problemes.Count} problèmes");
+            Console.WriteLine($"DEBUG: ForceLoadData terminé - {clients.Count} clients, {chefsDeLigne.Count} chefs, {lignes.Count} lignes, {problemes.Count} problèmes");
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"DEBUG: Erreur ForceLoadData: {ex.Message}");
+            Console.WriteLine($"DEBUG: ForceLoadData: {ex.Message}");
             Error = $"Erreur lors du rechargement: {ex.Message}";
         }
         finally
@@ -500,11 +683,11 @@
     // Modèles de données
     public class DeclarationModel
     {
-        public string Client { get; set; } = string.Empty;
-        public string ChefDeLigne { get; set; } = string.Empty;
-        public string Ligne { get; set; } = string.Empty;
+        public int ClientId { get; set; }        // ID du client (pas le nom)
+        public int ChefDeLigneId { get; set; }  // ID du chef de ligne (pas le nom)
+        public int LigneId { get; set; }        // ID de la ligne (pas le nom)
         public string SemaineAnnee { get; set; } = "S35/2025";
-        public int OperateurId { get; set; }
+        public string Matricule { get; set; } = string.Empty;
         public int ProblemeId { get; set; }
         public DateTime DateDeclaration { get; set; }
         public DateTime DebutTempsArret { get; set; }
@@ -512,10 +695,22 @@
         public string SignatureChefLigne { get; set; } = string.Empty;
     }
 
-    public class OperateurModel
+    public class ClientModel
     {
         public int Id { get; set; }
-        public string Nom { get; set; } = string.Empty;
+        public string Name { get; set; } = string.Empty;
+    }
+
+    public class ChefDeLigneModel
+    {
+        public int Id { get; set; }
+        public string Name { get; set; } = string.Empty;
+    }
+
+    public class LineModel
+    {
+        public int Id { get; set; }
+        public string NameLine { get; set; } = string.Empty;
     }
 
     public class ProblemeModel

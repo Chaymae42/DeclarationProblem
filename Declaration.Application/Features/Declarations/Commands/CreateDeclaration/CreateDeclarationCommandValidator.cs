@@ -24,9 +24,9 @@ public class CreateDeclarationCommandValidator : AbstractValidator<CreateDeclara
              // .NotEmpty().WithMessage("L'heure de début d'arrêt est requise.");
 
         // Numéro TMP optionnel mais positif
-        RuleFor(x => x.Dto.TMPNumber)
+        RuleFor(x => x.Dto.TmpNumber)
       .MaximumLength(50) 
-      .When(x => !string.IsNullOrWhiteSpace(x.Dto.TMPNumber));
+      .When(x => !string.IsNullOrWhiteSpace(x.Dto.TmpNumber));
 
 
     }

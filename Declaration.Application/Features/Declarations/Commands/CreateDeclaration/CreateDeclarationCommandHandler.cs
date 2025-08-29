@@ -51,17 +51,32 @@ public class CreateDeclarationCommandHandler : IRequestHandler<CreateDeclaration
         _logger.LogInformation("HANDLER: PersonId={PersonId}, LineId={LineId}, ProblemId={ProblemId}", 
             d.PersonId, d.LineId, d.ProblemId);
 
-        var person = await _persons.GetByIdAsync(d.PersonId, ct)
-                     ?? throw new Exception($"Matricule introuvable: {d.PersonId}");
+        // Vérifier que la personne existe
+        var person = await _persons.GetByIdAsync(d.PersonId, ct);
+        if (person == null)
+        {
+            _logger.LogError("HANDLER: Personne avec ID {PersonId} introuvable", d.PersonId);
+            throw new ArgumentException($"Matricule introuvable: {d.PersonId}. Veuillez vérifier que cette personne existe dans la base de données.");
+        }
 
-        var line = await _lines.GetByIdAsync(d.LineId, ct)
-                   ?? throw new Exception($"Ligne introuvable: {d.LineId}");
+        // Vérifier que la ligne existe
+        var line = await _lines.GetByIdAsync(d.LineId, ct);
+        if (line == null)
+        {
+            _logger.LogError("HANDLER: Ligne avec ID {LineId} introuvable", d.LineId);
+            throw new ArgumentException($"Ligne introuvable: {d.LineId}. Veuillez vérifier que cette ligne existe dans la base de données.");
+        }
 
-        var problem = await _problems.GetByIdAsync(d.ProblemId, ct)
-                      ?? throw new Exception($"Problème introuvable: {d.ProblemId}");
+        // Vérifier que le problème existe
+        var problem = await _problems.GetByIdAsync(d.ProblemId, ct);
+        if (problem == null)
+        {
+            _logger.LogError("HANDLER: Problème avec ID {ProblemId} introuvable", d.ProblemId);
+            throw new ArgumentException($"Problème introuvable: {d.ProblemId}. Veuillez vérifier que ce problème existe dans la base de données.");
+        }
 
-        var startDowntime = d.StartDowntime ?? TimeOnly.FromDateTime(DateTime.Now);
-
+        // StartDowntime est automatiquement défini à l'heure actuelle
+        var startDowntime = TimeOnly.FromDateTime(DateTime.Now);
 
         var entity = new DeclarationEntity
         {
@@ -69,8 +84,8 @@ public class CreateDeclarationCommandHandler : IRequestHandler<CreateDeclaration
             LineId = line.Id,
             ProblemId = problem.Id,
 
-            StartDowntime = TimeOnly.FromDateTime(DateTime.Now),
-            TMPNumber = d.TMPNumber,
+            StartDowntime = startDowntime,  // Heure actuelle automatique
+            TMPNumber = d.TmpNumber,        // Utiliser TmpNumber du DTO
 
             // snapshots automatiques
             TeamLeader = line.TeamLeader,     // <- signature chef de ligne depuis Line
@@ -107,7 +122,7 @@ public class CreateDeclarationCommandHandler : IRequestHandler<CreateDeclaration
             Id = entity.Id,
             DeclarationDate = entity.DeclarationDate,
             StartDowntime = entity.StartDowntime,
-            TMPNumber = entity.TMPNumber,
+            TMPNumber = entity.TMPNumber,  // Mapper depuis l'entité
             IsDisabled = entity.IsDisabled,
 
             PersonId = entity.PersonId,

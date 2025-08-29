@@ -82,6 +82,8 @@
             </div>
         </div>
 
+
+
         <!-- Vue d'ensemble des lignes -->
         <div class="row">
             @foreach (var lineStatus in FilteredLineStatuses)
@@ -249,6 +251,8 @@
         }
     }
 
+
+
     private string GetLineStatus(LineDto line, IEnumerable<DeclarationDto>? declarations)
     {
         if (declarations == null) return "OK";
@@ -371,6 +375,8 @@
         "ARRET" => "alert-danger",
         _ => "alert-info"
     };
+
+
 
     public class LineStatusInfo
     {
