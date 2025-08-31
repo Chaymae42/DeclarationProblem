@@ -66,11 +66,13 @@ namespace Declaration.Infrastructure.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
 
-                    b.Property<TimeSpan>("StartDowntime")
+                    b.Property<TimeSpan?>("StartDowntime")
                         .HasColumnType("time");
 
                     b.Property<int>("Status")
-                        .HasColumnType("int");
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
 
                     b.Property<string>("TMPNumber")
                         .HasColumnType("nvarchar(max)");
@@ -221,6 +223,9 @@ namespace Declaration.Infrastructure.Migrations
                     b.Property<string>("TmpNumber")
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
+
+                    b.Property<double?>("TotalMinutes")
+                        .HasColumnType("float");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime2");

@@ -53,7 +53,7 @@ namespace Declaration.API.Controllers
                 _logger.LogInformation("CONTROLLER: Déclaration créée avec succès, ID: {Id}", result.Id);
                 return CreatedAtAction(nameof(GetById), new { id = result.Id }, result);
             }
-        catch (Exception ex)
+            catch (Exception ex)
             {
                 _logger.LogError(ex, "CONTROLLER: Erreur lors de la création de la déclaration");
                 return StatusCode(500, "Erreur interne du serveur");

@@ -47,7 +47,7 @@ namespace Declaration.Web.ApiClient
         private static System.Text.Json.JsonSerializerOptions CreateSerializerSettings()
         {
             var settings = new System.Text.Json.JsonSerializerOptions();
-          //  UpdateJsonSerializerSettings(settings);
+            //UpdateJsonSerializerSettings(settings);
             return settings;
         }
 
@@ -293,10 +293,13 @@ namespace Declaration.Web.ApiClient
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <exception cref="ApiException">A server side error occurred.</exception>
-        public virtual async System.Threading.Tasks.Task<FileResponse> Declarations_UpdateAsync(int id, UpdateDeclarationDto dto, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
+        public virtual async System.Threading.Tasks.Task<FileResponse> Declarations_UpdateAsync(int id, int status, UpdateDeclarationDto dto, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
         {
             if (id == null)
                 throw new System.ArgumentNullException("id");
+
+            if (status == null)
+                throw new System.ArgumentNullException("status");
 
             if (dto == null)
                 throw new System.ArgumentNullException("dto");
@@ -316,9 +319,11 @@ namespace Declaration.Web.ApiClient
 
                     var urlBuilder_ = new System.Text.StringBuilder();
                     if (!string.IsNullOrEmpty(_baseUrl)) urlBuilder_.Append(_baseUrl);
-                    // Operation Path: "api/Declarations/{id}"
+                    // Operation Path: "api/Declarations/{id}/status/{status}"
                     urlBuilder_.Append("api/Declarations/");
                     urlBuilder_.Append(System.Uri.EscapeDataString(ConvertToString(id, System.Globalization.CultureInfo.InvariantCulture)));
+                    urlBuilder_.Append("/status/");
+                    urlBuilder_.Append(System.Uri.EscapeDataString(ConvertToString(status, System.Globalization.CultureInfo.InvariantCulture)));
 
                     PrepareRequest(client_, request_, urlBuilder_);
 
@@ -1267,6 +1272,76 @@ namespace Declaration.Web.ApiClient
                             var fileResponse_ = new FileResponse(status_, headers_, responseStream_, null, response_);
                             disposeClient_ = false; disposeResponse_ = false; // response and client are disposed by FileResponse
                             return fileResponse_;
+                        }
+                        else
+                        {
+                            var responseData_ = response_.Content == null ? null : await ReadAsStringAsync(response_.Content, cancellationToken).ConfigureAwait(false);
+                            throw new ApiException("The HTTP status code of the response was not expected (" + status_ + ").", status_, responseData_, headers_, null);
+                        }
+                    }
+                    finally
+                    {
+                        if (disposeResponse_)
+                            response_.Dispose();
+                    }
+                }
+            }
+            finally
+            {
+                if (disposeClient_)
+                    client_.Dispose();
+            }
+        }
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <exception cref="ApiException">A server side error occurred.</exception>
+        public virtual async System.Threading.Tasks.Task<System.Collections.Generic.ICollection<LineWithStatusDto>> Lines_GetAllWithStatusAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
+        {
+            var client_ = _httpClient;
+            var disposeClient_ = false;
+            try
+            {
+                using (var request_ = new System.Net.Http.HttpRequestMessage())
+                {
+                    request_.Method = new System.Net.Http.HttpMethod("GET");
+                    request_.Headers.Accept.Add(System.Net.Http.Headers.MediaTypeWithQualityHeaderValue.Parse("application/json"));
+
+                    var urlBuilder_ = new System.Text.StringBuilder();
+                    if (!string.IsNullOrEmpty(_baseUrl)) urlBuilder_.Append(_baseUrl);
+                    // Operation Path: "api/Lines/with-status"
+                    urlBuilder_.Append("api/Lines/with-status");
+
+                    PrepareRequest(client_, request_, urlBuilder_);
+
+                    var url_ = urlBuilder_.ToString();
+                    request_.RequestUri = new System.Uri(url_, System.UriKind.RelativeOrAbsolute);
+
+                    PrepareRequest(client_, request_, url_);
+
+                    var response_ = await client_.SendAsync(request_, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                    var disposeResponse_ = true;
+                    try
+                    {
+                        var headers_ = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IEnumerable<string>>();
+                        foreach (var item_ in response_.Headers)
+                            headers_[item_.Key] = item_.Value;
+                        if (response_.Content != null && response_.Content.Headers != null)
+                        {
+                            foreach (var item_ in response_.Content.Headers)
+                                headers_[item_.Key] = item_.Value;
+                        }
+
+                        ProcessResponse(client_, response_);
+
+                        var status_ = (int)response_.StatusCode;
+                        if (status_ == 200)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<System.Collections.Generic.ICollection<LineWithStatusDto>>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new ApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            return objectResponse_.Object;
                         }
                         else
                         {
@@ -3251,6 +3326,9 @@ namespace Declaration.Web.ApiClient
         [System.Text.Json.Serialization.JsonPropertyName("isDisabled")]
         public bool IsDisabled { get; set; }
 
+        [System.Text.Json.Serialization.JsonPropertyName("status")]
+        public int Status { get; set; }
+
         [System.Text.Json.Serialization.JsonPropertyName("personId")]
         public int PersonId { get; set; }
 
@@ -3275,6 +3353,12 @@ namespace Declaration.Web.ApiClient
         [System.Text.Json.Serialization.JsonPropertyName("problem")]
         public string Problem { get; set; }
 
+        [System.Text.Json.Serialization.JsonPropertyName("customer")]
+        public string Customer { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("nameLine")]
+        public string NameLine { get; set; }
+
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.5.0.0 (NJsonSchema v11.4.0.0 (Newtonsoft.Json v13.0.0.0))")]
@@ -3289,9 +3373,6 @@ namespace Declaration.Web.ApiClient
 
         [System.Text.Json.Serialization.JsonPropertyName("problemId")]
         public int ProblemId { get; set; }
-
-        [System.Text.Json.Serialization.JsonPropertyName("startDowntime")]
-        public System.TimeSpan? StartDowntime { get; set; }
 
         [System.Text.Json.Serialization.JsonPropertyName("tmpNumber")]
         public string TmpNumber { get; set; }
@@ -3440,6 +3521,54 @@ namespace Declaration.Web.ApiClient
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.5.0.0 (NJsonSchema v11.4.0.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class LineWithStatusDto
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("id")]
+        public int Id { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("nameLine")]
+        public string NameLine { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("customer")]
+        public string Customer { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("teamLeader")]
+        public string TeamLeader { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("status")]
+        public int Status { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("statusText")]
+        public string StatusText { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("statusIcon")]
+        public string StatusIcon { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("statusColor")]
+        public string StatusColor { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("lastDeclarationDate")]
+        public System.DateTime? LastDeclarationDate { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("lastProblemName")]
+        public string LastProblemName { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("lastTmpNumber")]
+        public string LastTmpNumber { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("totalDeclarations")]
+        public int TotalDeclarations { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("activeDeclarations")]
+        public int ActiveDeclarations { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("resolvedDeclarations")]
+        public int ResolvedDeclarations { get; set; }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.5.0.0 (NJsonSchema v11.4.0.0 (Newtonsoft.Json v13.0.0.0))")]
     public partial class MaintenanceActionDto
     {
 
@@ -3452,17 +3581,17 @@ namespace Declaration.Web.ApiClient
         [System.Text.Json.Serialization.JsonPropertyName("defectTypeId")]
         public int DefectTypeId { get; set; }
 
-        [System.Text.Json.Serialization.JsonPropertyName("repairTime")]
-        public System.TimeSpan? RepairTime { get; set; }
-
-        [System.Text.Json.Serialization.JsonPropertyName("endTime")]
-        public System.TimeSpan? EndTime { get; set; }
-
         [System.Text.Json.Serialization.JsonPropertyName("tmpNumber")]
         public string TmpNumber { get; set; }
 
         [System.Text.Json.Serialization.JsonPropertyName("tmpCode")]
         public string TmpCode { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("repairTime")]
+        public System.TimeSpan? RepairTime { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("endTime")]
+        public System.TimeSpan? EndTime { get; set; }
 
         [System.Text.Json.Serialization.JsonPropertyName("probeChanged")]
         public bool? ProbeChanged { get; set; }

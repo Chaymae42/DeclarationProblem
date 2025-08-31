@@ -42,7 +42,7 @@
                         @Error
                     </div>
                 }
-                
+
                 <div class="row g-3">
                     <!-- Type de défaut -->
                     <div class="col-md-6">
@@ -78,47 +78,20 @@
                                       class="w-100" />
                     </div>
 
-                    <!-- Heure de réparation -->
-                    <div class="col-md-6">
-                        <RadzenLabel Text="Heure de réparation" />
+                    <!-- Champs masqués mais automatiquement calculés -->
+                    <div style="display: none;">
                         <RadzenTextBox @bind-Value="Model.RepairTimeString" 
                                       Name="RepairTime"
                                       Placeholder="HH:MM"
                                       @oninput="CalculateTotalDowntime"
                                       class="w-100 bg-light" 
                                       ReadOnly="true" />
-                        <small class="text-muted">Initialisée automatiquement avec l'heure actuelle</small>
-                    </div>
-
-                    <!-- Heure de fin -->
-                    <div class="col-md-6">
-                        <RadzenLabel Text="Heure de fin" />
                         <RadzenTextBox @bind-Value="Model.EndTimeString" 
                                       Name="EndTime"
                                       Placeholder="HH:MM"
                                       @oninput="CalculateTotalDowntime"
                                       class="w-100" />
-                    </div>
-
-                    <!-- Durée totale d'arrêt -->
-                    <div class="col-md-12">
-                        <RadzenLabel Text="Durée totale d'arrêt" />
-                        <div class="form-control-plaintext bg-light p-3 border rounded">
-                            @if (!string.IsNullOrEmpty(TotalDowntimeDisplay))
-                            {
-                                <div class="d-flex align-items-center">
-                                    <i class="bi bi-clock me-2 text-primary"></i>
-                                    <span class="h5 mb-0 text-primary fw-bold">@TotalDowntimeDisplay</span>
-                                </div>
-                            }
-                            else
-                            {
-                                <div class="text-muted">
-                                    <i class="bi bi-info-circle me-2"></i>
-                                    Entrez l'heure de fin pour calculer automatiquement la durée
-                                </div>
-                            }
-                        </div>
+                        <input type="hidden" @bind="TotalDowntimeDisplay" name="TotalDowntime" />
                     </div>
 
                     <!-- Sonde changée -->
@@ -228,6 +201,13 @@
         Model.RepairTimeString = $"{currentTime.Hour:D2}:{currentTime.Minute:D2}";
         Console.WriteLine($"Heure de réparation initialisée automatiquement: {Model.RepairTimeString}");
         
+        // Initialiser automatiquement l'heure de fin avec l'heure actuelle
+        Model.EndTimeString = $"{currentTime.Hour:D2}:{currentTime.Minute:D2}";
+        Console.WriteLine($"Heure de fin initialisée automatiquement: {Model.EndTimeString}");
+        
+        // Calculer automatiquement la durée totale d'arrêt
+        CalculateTotalDowntime();
+        
         await LoadDefectTypes();
     }
 
@@ -289,12 +269,12 @@
                 {
                     endTime = endTime.Add(TimeSpan.FromDays(1));
                 }
-                
+
                 var totalTime = endTime - startTime;
                 var totalMinutes = (int)totalTime.TotalMinutes;
                 var hours = totalMinutes / 60;
                 var minutes = totalMinutes % 60;
-                
+
                 // Affichage formaté avec icône
                 TotalDowntimeDisplay = $"{hours:D2}h {minutes:D2}min ({totalMinutes} minutes)";
                 
@@ -330,11 +310,22 @@
             Submitting = true;
             Error = Success = null;
 
+            // Mettre à jour automatiquement l'heure de fin avec l'heure actuelle lors de l'enregistrement
+            var currentTime = DateTime.Now;
+            Model.EndTimeString = $"{currentTime.Hour:D2}:{currentTime.Minute:D2}";
+            Console.WriteLine($"Heure de fin mise à jour automatiquement lors de l'enregistrement: {Model.EndTimeString}");
+            
+            // Recalculer la durée totale d'arrêt
+            CalculateTotalDowntime();
+
             Console.WriteLine("=== DÉBUT SOUMISSION ACTION MAINTENANCE ===");
             Console.WriteLine($"DeclarationId: {Model.DeclarationId}");
             Console.WriteLine($"DefectTypeId: {Model.DefectTypeId}");
             Console.WriteLine($"TmpNumber: {Model.TmpNumber}");
             Console.WriteLine($"ProblemType: {Model.ProblemType}");
+            Console.WriteLine($"RepairTime: {Model.RepairTimeString}");
+            Console.WriteLine($"EndTime: {Model.EndTimeString}");
+            Console.WriteLine($"TotalDowntime: {TotalDowntimeDisplay}");
 
             // Validation des heures
             TimeSpan? repairTime = null;
@@ -387,9 +378,9 @@
                 Success = "Action de maintenance créée avec succès !";
                 Console.WriteLine("✅ SUCCÈS: Action de maintenance créée");
                 
-                // Redirection après un délai
+                // Redirection après un délai vers la page des actions de maintenance
                 await Task.Delay(2000);
-                Nav.NavigateTo("/declarations");
+                Nav.NavigateTo("/maintenance-actions?refresh=true");
             }
             else
             {
@@ -412,7 +403,7 @@
                 Console.WriteLine($"✅ SUCCÈS: Code {ex.StatusCode} - Ressource créée malgré l'erreur de l'API");
                 
                 await Task.Delay(2000);
-                Nav.NavigateTo("/declarations");
+                Nav.NavigateTo("/maintenance-actions?refresh=true");
             }
             else
             {
@@ -436,7 +427,7 @@
         }
     }
 
-    private void GoBack() => Nav.NavigateTo("/declarations");
+    private void GoBack() => Nav.NavigateTo("/maintenance-actions");
 
     // Modèle de formulaire simplifié
     public class MaintenanceActionForm

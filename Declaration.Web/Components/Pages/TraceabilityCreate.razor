@@ -48,6 +48,18 @@
                                        class="w-100" />
                         <RadzenRequiredValidator Component="PersonId" Text="L'opérateur qualité est requis" />
                     </div>
+                    <div class="col-md-6">
+                        <RadzenLabel Text="Test *" />
+                        <RadzenDropDown TValue="int" 
+                                       @bind-Value="Model.TestPersonId" 
+                                       Data="@TestPersons"
+                                       TextProperty="FullName"
+                                       ValueProperty="Id"
+                                       Name="TestPersonId"
+                                       Placeholder="Sélectionner le technicien/ingénieur"
+                                       class="w-100" />
+                        <RadzenRequiredValidator Component="TestPersonId" Text="Le technicien/ingénieur est requis" />
+                    </div>
                 </div>
 
                 <!-- Tableau de traçabilité -->
@@ -127,11 +139,28 @@
     
     private List<string> VerificationOptions = new() { "Oui", "Non" };
     private List<PersonDto> QualityPersons = new(); // Sera chargé depuis la base de données
+    private List<PersonDto> TestPersons = new(); // Techniciens et ingénieurs électriques
 
     protected override async Task OnInitializedAsync()
     {
-        // Charger les données de qualité depuis la base de données
+        // Récupérer l'ID de la déclaration depuis l'URL
+        var uri = Nav.ToAbsoluteUri(Nav.Uri);
+        var query = System.Web.HttpUtility.ParseQueryString(uri.Query);
+        var declarationIdParam = query["declarationId"];
+        
+        if (int.TryParse(declarationIdParam, out var declarationId))
+        {
+            Model.DeclarationId = declarationId;
+            Console.WriteLine($"ID de déclaration récupéré depuis l'URL: {declarationId}");
+        }
+        else
+        {
+            Console.WriteLine("Aucun ID de déclaration trouvé dans l'URL");
+        }
+
+        // Charger les données de qualité et de test depuis la base de données
         await LoadQualityPersons();
+        await LoadTestPersons();
         
         // Initialiser avec des valeurs par défaut
         Model.BeforeVerification = "Non";
@@ -172,6 +201,38 @@
         }
     }
 
+    private async Task LoadTestPersons()
+    {
+        try
+        {
+            // Charger toutes les personnes depuis l'API
+            var allPersons = await Api.Persons_GetAllAsync();
+            if (allPersons != null && allPersons.Count > 0)
+            {
+                // Filtrer les personnes qui ont le rôle "Technicien" ou "Ingénieur électrique"
+                var testPersons = allPersons
+                    .Where(p => !string.IsNullOrEmpty(p.Role) && 
+                               (p.Role.Equals("Technicien", StringComparison.OrdinalIgnoreCase) ||
+                                p.Role.Equals("Ingénieur électrique", StringComparison.OrdinalIgnoreCase)))
+                    .ToList();
+                TestPersons = testPersons;
+                Console.WriteLine($"DEBUG: {TestPersons.Count} personnes test chargées depuis la BD");
+            }
+            else
+            {
+                TestPersons = new List<PersonDto>();
+                Console.WriteLine("DEBUG: Aucune personne trouvée dans la BD");
+            }
+        }
+        catch (Exception ex)
+        {
+            Error = $"Erreur lors du chargement des données test: {ex.Message}";
+            Console.WriteLine($"DEBUG: Erreur chargement test: {ex.Message}");
+            // En cas d'erreur, utiliser une liste vide
+            TestPersons = new List<PersonDto>();
+        }
+    }
+
     // Méthode helper pour récupérer les valeurs des bundles
     private string? GetBundleValue(int lineNumber, bool isBefore)
     {
@@ -198,7 +259,7 @@
             // === 1. CRÉER L'EN-TÊTE (TraceabilityHeader) ===
             var headerDto = new CreateTraceabilityHeaderDto
             {
-                DeclarationId = 1, // TODO: Récupérer l'ID de la déclaration depuis l'URL ou un paramètre
+                DeclarationId = Model.DeclarationId, // ID de la déclaration récupéré depuis l'URL
                 PersonId = Model.PersonId,
                 TerminalsVerification = Model.BeforeVerification // Envoyer seulement "Oui" ou "Non"
             };
@@ -235,7 +296,7 @@
             {
                 var headerAfterDto = new CreateTraceabilityHeaderDto
                 {
-                    DeclarationId = 1, // Même déclaration
+                    DeclarationId = Model.DeclarationId, // Même déclaration
                     PersonId = Model.PersonId,
                     TerminalsVerification = Model.AfterVerification // Vérification APRÈS
                 };
@@ -266,9 +327,9 @@
 
             Success = "Traçabilité créée avec succès !";
             
-            // Redirection après un délai
+            // Redirection après un délai vers la page des actions de maintenance
             await Task.Delay(2000);
-            Nav.NavigateTo("/");
+            Nav.NavigateTo("/maintenance-actions?refresh=true");
         }
         catch (Exception ex)
         {
@@ -281,13 +342,15 @@
         }
     }
 
-    private void GoBack() => Nav.NavigateTo("/");
+    private void GoBack() => Nav.NavigateTo("/maintenance-actions");
 
     // Modèle de formulaire pour la traçabilité
     public class TraceabilityForm
     {
         // === CHAMPS D'EN-TÊTE (TraceabilityHeader) ===
+        public int DeclarationId { get; set; } // ID de la déclaration
         public int PersonId { get; set; } // ID de la personne qualité sélectionnée
+        public int TestPersonId { get; set; } // ID de la personne test (technicien/ingénieur) sélectionnée
         
         // === CHAMPS DE DÉTAILS (TraceabilityDetail) ===
         // Numéros de série des faisceaux - AVANT

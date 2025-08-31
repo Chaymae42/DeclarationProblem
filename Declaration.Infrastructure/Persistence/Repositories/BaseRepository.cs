@@ -27,9 +27,27 @@ public class BaseRepository<T> : IAsyncRepository<T> where T : class
 
     public virtual async Task<T> AddAsync(T entity, CancellationToken ct = default)
     {
-        await _set.AddAsync(entity, ct);
-        await _db.SaveChangesAsync(ct);
-        return entity;
+        try
+        {
+            Console.WriteLine($"💾 REPOSITORY: Ajout de l'entité {typeof(T).Name}...");
+            await _set.AddAsync(entity, ct);
+            Console.WriteLine($"💾 REPOSITORY: Entité ajoutée au contexte, sauvegarde en cours...");
+            
+            var result = await _db.SaveChangesAsync(ct);
+            Console.WriteLine($"💾 REPOSITORY: SaveChangesAsync terminé avec {result} entités modifiées");
+            
+            return entity;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"💥 REPOSITORY: ERREUR lors de l'ajout de {typeof(T).Name}: {ex.Message}");
+            Console.WriteLine($"💥 REPOSITORY: Type d'exception: {ex.GetType().Name}");
+            if (ex.InnerException != null)
+            {
+                Console.WriteLine($"💥 REPOSITORY: Exception interne: {ex.InnerException.Message}");
+            }
+            throw;
+        }
     }
 
     public virtual async Task UpdateAsync(T entity, CancellationToken ct = default)

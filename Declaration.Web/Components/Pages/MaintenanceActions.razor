@@ -40,11 +40,18 @@
     {
         <!-- Tableau des Déclarations -->
         <div class="card shadow-sm">
-            <div class="card-header">
-                <h6><i class="bi bi-table me-2"></i> Déclarations Disponibles pour Maintenance</h6>
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h6><i class="bi bi-table me-2"></i> Déclarations Disponibles pour Maintenance (@activeDeclarations.Count)</h6>
+                <div>
+                    <RadzenButton Text="Historique" 
+                                 Icon="history" 
+                                 ButtonStyle="ButtonStyle.Secondary"
+                                 Click="@ShowHistory"
+                                 Size="ButtonSize.Small" />
+                </div>
             </div>
             <div class="card-body">
-                <RadzenDataGrid Data="@declarations" 
+                <RadzenDataGrid Data="@activeDeclarations" 
                                TItem="DeclarationDto" 
                                AllowPaging="true" 
                                AllowSorting="true" 
@@ -64,11 +71,31 @@
                         
                         <RadzenDataGridColumn Title="Actions" Width="120px" TextAlign="TextAlign.Center" Frozen="true">
                             <Template Context="decl">
-                                <RadzenButton Icon="edit"
-                                             ButtonStyle="ButtonStyle.Primary"
-                                             Size="ButtonSize.Small"
-                                             Text="Éditer"
-                                             Click="@(() => EditMaintenanceAction(decl))" />
+                                @{
+                                    var status = GetDeclarationStatusSync(decl);
+                                }
+                                @if (status == "0")
+                                {
+                                    <RadzenButton Icon="edit"
+                                                 Text="Éditer"
+                                                 ButtonStyle="ButtonStyle.Warning"
+                                                 Size="ButtonSize.Small"
+                                                 Title="Créer Action de Maintenance"
+                                                 Click="@(() => EditDeclaration(decl.Id, "maintenance"))" />
+                                }
+                                else if (status == "1")
+                                {
+                                    <RadzenButton Icon="edit"
+                                                 Text="Éditer"
+                                                 ButtonStyle="ButtonStyle.Info"
+                                                 Size="ButtonSize.Small"
+                                                 Title="Créer Traceability"
+                                                 Click="@(() => EditDeclaration(decl.Id, "traceability"))" />
+                                }
+                                else
+                                {
+                                    <span class="text-muted">Terminé</span>
+                                }
                             </Template>
                         </RadzenDataGridColumn>
                     </Columns>
@@ -76,24 +103,69 @@
             </div>
         </div>
 
-        <!-- Résumé -->
-        <div class="card shadow-sm mt-4">
-            <div class="card-header">
-                <h6><i class="bi bi-info-circle me-2"></i> Résumé</h6>
-            </div>
-            <div class="card-body">
-                <div class="row text-center">
-                    <div class="col-md-6">
-                        <h4 class="text-info">@declarations.Count</h4>
-                        <p class="text-muted">Total déclarations</p>
+
+    }
+
+    <!-- Modal pour l'historique -->
+    @if (ShowHistoryModal)
+    {
+        <div class="modal fade show" style="display: block;" tabindex="-1">
+            <div class="modal-dialog modal-lg">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">
+                            <i class="bi bi-history me-2"></i> Historique des Déclarations Terminées (@completedDeclarations.Count)
+                        </h5>
+                        <button type="button" class="btn-close" @onclick="CloseHistory"></button>
                     </div>
-                    <div class="col-md-6">
-                        <h4 class="text-success">@declarations.Count</h4>
-                        <p class="text-muted">Déclarations disponibles</p>
+                    <div class="modal-body">
+                        @if (completedDeclarations.Any())
+                        {
+                            <div class="table-responsive">
+                                <table class="table table-hover">
+                                    <thead class="table-success">
+                                        <tr>
+                                            <th>Ligne</th>
+                                            <th>Problème</th>
+                                            <th>Chef de Ligne</th>
+                                            <th>Date</th>
+                                            <th>N° TMP</th>
+                                            <th>Statut</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var decl in completedDeclarations)
+                                        {
+                                            <tr>
+                                                <td>@decl.LineName</td>
+                                                <td>@decl.ProblemName</td>
+                                                <td>@decl.TeamLeader</td>
+                                                <td>@decl.DeclarationDate.ToString("dd/MM/yyyy HH:mm")</td>
+                                                <td>@decl.TmpNumber</td>
+                                                <td>
+                                                    <RadzenBadge Text="Problème corrigé" BadgeStyle="BadgeStyle.Success" />
+                                                </td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="text-center text-muted">
+                                <i class="bi bi-info-circle me-2"></i>
+                                Aucune déclaration terminée pour le moment.
+                            </div>
+                        }
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" @onclick="CloseHistory">Fermer</button>
                     </div>
                 </div>
             </div>
         </div>
+        <div class="modal-backdrop fade show"></div>
     }
 </div>
 
@@ -103,10 +175,29 @@
     private string? Success;
     
     private List<DeclarationDto> declarations = new();
+    private List<DeclarationDto> activeDeclarations = new(); // Déclarations actives (statut 0 et 1)
+    private List<DeclarationDto> completedDeclarations = new(); // Déclarations terminées (statut 2)
+    private Dictionary<int, string> declarationStatuses = new(); // Cache des statuts
+    private bool ShowHistoryModal = false; // État du modal d'historique
 
     protected override async Task OnInitializedAsync()
     {
         await LoadDeclarations();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // Vérifier si on doit rafraîchir les données
+        var uri = new Uri(Nav.Uri);
+        var query = System.Web.HttpUtility.ParseQueryString(uri.Query);
+        var refresh = query["refresh"];
+        
+        if (refresh == "true")
+        {
+            await LoadDeclarations();
+            // Nettoyer l'URL en supprimant le paramètre refresh
+            Nav.NavigateTo("/maintenance-actions", replace: true);
+        }
     }
 
     private async Task LoadDeclarations()
@@ -118,6 +209,9 @@
             
             var declarationsResult = await Api.Declarations_GetAllAsync();
             declarations = declarationsResult?.ToList() ?? new();
+            
+            // Pré-calculer les statuts pour toutes les déclarations
+            await CalculateAllStatuses();
         }
         catch (Exception ex)
         {
@@ -130,10 +224,136 @@
         }
     }
 
-    private void EditMaintenanceAction(DeclarationDto declaration)
+    private async Task CalculateAllStatuses()
     {
-        // Navigation vers la création d'action de maintenance avec l'ID de la déclaration
-        Nav.NavigateTo($"/actionmaintenances/create?declarationId={declaration.Id}");
+        declarationStatuses.Clear();
+        activeDeclarations.Clear();
+        completedDeclarations.Clear();
+        
+        foreach (var declaration in declarations)
+        {
+            var status = await GetDeclarationStatus(declaration);
+            declarationStatuses[declaration.Id] = status;
+            
+            // Séparer les déclarations selon leur statut
+            if (status == "2")
+            {
+                completedDeclarations.Add(declaration);
+            }
+            else
+            {
+                activeDeclarations.Add(declaration);
+            }
+        }
+    }
+
+    private string GetDeclarationStatusSync(DeclarationDto declaration)
+    {
+        // Retourner le statut depuis le cache
+        return declarationStatuses.TryGetValue(declaration.Id, out var status) ? status : "0";
+    }
+
+    private void EditDeclaration(int declarationId, string actionType)
+    {
+        if (actionType == "maintenance")
+        {
+            // Navigation vers la page de création d'action de maintenance
+            Nav.NavigateTo($"/actionmaintenances/create?declarationId={declarationId}");
+        }
+        else if (actionType == "traceability")
+        {
+            // Navigation vers la page de création de traceability
+            Nav.NavigateTo($"/traceability/create?declarationId={declarationId}");
+        }
+    }
+
+    private async Task<string> GetDeclarationStatus(DeclarationDto declaration)
+    {
+        try
+        {
+            // Vérifier si la déclaration a déjà une action de maintenance
+            var hasMaintenanceAction = await CheckIfHasMaintenanceAction(declaration.Id);
+            
+            if (hasMaintenanceAction)
+            {
+                // Vérifier si elle a déjà une traçabilité
+                var hasTraceability = await CheckIfHasTraceability(declaration.Id);
+                
+                if (hasTraceability)
+                {
+                    return "2"; // Problème corrigé (Vert)
+                }
+                else
+                {
+                    return "1"; // En maintenance (Orange)
+                }
+            }
+            else
+            {
+                return "0"; // Déclaration faite (Rouge)
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Erreur lors de la vérification du statut pour la déclaration {declaration.Id}: {ex.Message}");
+            return "0"; // En cas d'erreur, considérer comme "Déclaration faite"
+        }
+    }
+
+    private async Task<bool> CheckIfHasMaintenanceAction(int declarationId)
+    {
+        try
+        {
+            var maintenanceActions = await Api.MaintenanceActions_GetAllAsync();
+            return maintenanceActions?.Any(ma => ma.DeclarationId == declarationId) ?? false;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Erreur lors de la vérification des actions de maintenance: {ex.Message}");
+            return false;
+        }
+    }
+
+    private async Task<bool> CheckIfHasTraceability(int declarationId)
+    {
+        try
+        {
+            var traceabilityHeaders = await Api.Traceability_GetAllHeadersAsync();
+            return traceabilityHeaders?.Any(th => th.DeclarationId == declarationId) ?? false;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Erreur lors de la vérification de la traçabilité: {ex.Message}");
+            return false;
+        }
+    }
+
+    private string GetStatusText(string status) => status switch
+    {
+        "0" => "Déclaration faite",
+        "1" => "En maintenance", 
+        "2" => "Problème corrigé",
+        _ => "Inconnu"
+    };
+
+    private BadgeStyle GetStatusBadgeStyle(string status) => status switch
+    {
+        "0" => BadgeStyle.Danger, // Rouge
+        "1" => BadgeStyle.Warning, // Orange
+        "2" => BadgeStyle.Success, // Vert
+        _ => BadgeStyle.Secondary
+    };
+
+    private void ShowHistory()
+    {
+        ShowHistoryModal = true;
+        StateHasChanged();
+    }
+
+    private void CloseHistory()
+    {
+        ShowHistoryModal = false;
+        StateHasChanged();
     }
 
     private void GoBack() => Nav.NavigateTo("/declarations");

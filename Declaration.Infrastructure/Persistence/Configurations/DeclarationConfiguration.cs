@@ -31,7 +31,7 @@ public class DeclarationConfiguration : IEntityTypeConfiguration<DeclarationEnti
         builder.Property(x => x.StartDowntime)
            .HasConversion(timeOnlyConverter)
            .HasColumnType("time")        // SQL Server: 'time'; PostgreSQL: 'time'
-           .IsRequired();                // retire si nullable
+           .IsRequired(false);       // Nullable car TimeOnly?
 
 
 

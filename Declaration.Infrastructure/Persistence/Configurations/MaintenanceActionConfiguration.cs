@@ -37,6 +37,11 @@ public class MaintenanceActionConfiguration : IEntityTypeConfiguration<Maintenan
             .HasConversion(timeNullable)
             .HasColumnType("time");
 
+        // Configuration pour TotalMinutes
+        builder.Property(x => x.TotalMinutes)
+            .HasColumnType("float")
+            .IsRequired(false);
+
         // longueurs
         builder.Property(x => x.TmpNumber).HasMaxLength(50);
         builder.Property(x => x.TmpCode).HasMaxLength(50);
