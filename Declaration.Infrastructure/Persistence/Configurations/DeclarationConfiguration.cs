@@ -20,6 +20,10 @@ public class DeclarationConfiguration : IEntityTypeConfiguration<DeclarationEnti
         builder.Property(x => x.IsDisabled).HasDefaultValue(false);
         builder.Property(x => x.TeamLeader).HasMaxLength(150);
         builder.Property(x => x.ProblemName).HasMaxLength(150);
+        
+        // Configuration pour les champs datetime avec valeur par défaut SQL Server
+        builder.Property(x => x.DeclarationDate)
+            .HasDefaultValueSql("GETUTCDATE()"); // Utiliser l'heure UTC de SQL Server
 
 
 
@@ -31,7 +35,8 @@ public class DeclarationConfiguration : IEntityTypeConfiguration<DeclarationEnti
         builder.Property(x => x.StartDowntime)
            .HasConversion(timeOnlyConverter)
            .HasColumnType("time")        // SQL Server: 'time'; PostgreSQL: 'time'
-           .IsRequired(false);       // Nullable car TimeOnly?
+           .IsRequired(false)        // Nullable car TimeOnly?
+           .HasDefaultValueSql("GETUTCDATE()"); // Valeur par défaut UTC
 
 
 

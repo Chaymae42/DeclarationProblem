@@ -7,8 +7,11 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
-// Services Radzen (pas nécessaire dans les versions récentes)
-// builder.Services.AddRadzenComponents();
+// Services Radzen
+builder.Services.AddScoped<Radzen.DialogService>();
+builder.Services.AddScoped<Radzen.NotificationService>();
+builder.Services.AddScoped<Radzen.TooltipService>();
+builder.Services.AddScoped<Radzen.ContextMenuService>();
 
 // SignalR (si vous l'utilisez)
 builder.Services.AddSignalR();

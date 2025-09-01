@@ -46,7 +46,7 @@
                     <RadzenButton Text="Historique" 
                                  Icon="history" 
                                  ButtonStyle="ButtonStyle.Secondary"
-                                 Click="@ShowHistory"
+                                 Click="@GoToHistory"
                                  Size="ButtonSize.Small" />
                 </div>
             </div>
@@ -78,7 +78,7 @@
                                 {
                                     <RadzenButton Icon="edit"
                                                  Text="Éditer"
-                                                 ButtonStyle="ButtonStyle.Warning"
+                                                 ButtonStyle="ButtonStyle.Info"
                                                  Size="ButtonSize.Small"
                                                  Title="Créer Action de Maintenance"
                                                  Click="@(() => EditDeclaration(decl.Id, "maintenance"))" />
@@ -87,7 +87,7 @@
                                 {
                                     <RadzenButton Icon="edit"
                                                  Text="Éditer"
-                                                 ButtonStyle="ButtonStyle.Info"
+                                                 ButtonStyle="ButtonStyle.Warning"
                                                  Size="ButtonSize.Small"
                                                  Title="Créer Traceability"
                                                  Click="@(() => EditDeclaration(decl.Id, "traceability"))" />
@@ -106,67 +106,7 @@
 
     }
 
-    <!-- Modal pour l'historique -->
-    @if (ShowHistoryModal)
-    {
-        <div class="modal fade show" style="display: block;" tabindex="-1">
-            <div class="modal-dialog modal-lg">
-                <div class="modal-content">
-                    <div class="modal-header">
-                        <h5 class="modal-title">
-                            <i class="bi bi-history me-2"></i> Historique des Déclarations Terminées (@completedDeclarations.Count)
-                        </h5>
-                        <button type="button" class="btn-close" @onclick="CloseHistory"></button>
-                    </div>
-                    <div class="modal-body">
-                        @if (completedDeclarations.Any())
-                        {
-                            <div class="table-responsive">
-                                <table class="table table-hover">
-                                    <thead class="table-success">
-                                        <tr>
-                                            <th>Ligne</th>
-                                            <th>Problème</th>
-                                            <th>Chef de Ligne</th>
-                                            <th>Date</th>
-                                            <th>N° TMP</th>
-                                            <th>Statut</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        @foreach (var decl in completedDeclarations)
-                                        {
-                                            <tr>
-                                                <td>@decl.LineName</td>
-                                                <td>@decl.ProblemName</td>
-                                                <td>@decl.TeamLeader</td>
-                                                <td>@decl.DeclarationDate.ToString("dd/MM/yyyy HH:mm")</td>
-                                                <td>@decl.TmpNumber</td>
-                                                <td>
-                                                    <RadzenBadge Text="Problème corrigé" BadgeStyle="BadgeStyle.Success" />
-                                                </td>
-                                            </tr>
-                                        }
-                                    </tbody>
-                                </table>
-                            </div>
-                        }
-                        else
-                        {
-                            <div class="text-center text-muted">
-                                <i class="bi bi-info-circle me-2"></i>
-                                Aucune déclaration terminée pour le moment.
-                            </div>
-                        }
-                    </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-secondary" @onclick="CloseHistory">Fermer</button>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="modal-backdrop fade show"></div>
-    }
+
 </div>
 
 @code {
@@ -178,7 +118,7 @@
     private List<DeclarationDto> activeDeclarations = new(); // Déclarations actives (statut 0 et 1)
     private List<DeclarationDto> completedDeclarations = new(); // Déclarations terminées (statut 2)
     private Dictionary<int, string> declarationStatuses = new(); // Cache des statuts
-    private bool ShowHistoryModal = false; // État du modal d'historique
+
 
     protected override async Task OnInitializedAsync()
     {
@@ -344,16 +284,9 @@
         _ => BadgeStyle.Secondary
     };
 
-    private void ShowHistory()
+    private void GoToHistory()
     {
-        ShowHistoryModal = true;
-        StateHasChanged();
-    }
-
-    private void CloseHistory()
-    {
-        ShowHistoryModal = false;
-        StateHasChanged();
+        Nav.NavigateTo("/maintenance-history");
     }
 
     private void GoBack() => Nav.NavigateTo("/declarations");

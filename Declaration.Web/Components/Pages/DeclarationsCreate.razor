@@ -95,14 +95,14 @@
                                     ReadOnly="true"
                                    class="w-100" />
                 </div>
-            </div>
+                    </div>
 
             <!-- Détails de la Déclaration -->
             <div class="row mb-3">
                 <div class="col-12">
                     <h4><i class="bi bi-clipboard-data me-2"></i>Détails de la Déclaration</h4>
                 </div>
-            </div>
+                    </div>
 
             <div class="row mb-3">
                                  <div class="col-md-6">
@@ -136,24 +136,24 @@
             <div class="row mb-3">
                 <div class="col-12">
                     <h4><i class="bi bi-gear me-2"></i>Informations Supplémentaires</h4>
-                </div>
+                        </div>
                     </div>
 
             <div class="row mb-3">
-                <div class="col-md-6">
+                    <div class="col-md-6">
                     <RadzenLabel Text="Numéro TMP" />
                     <RadzenTextBox Name="NumeroTMP"
                                    @bind-Value="@declaration.NumeroTMP" 
                                    Placeholder="Ex: TMP001, TMP002..." 
                                    class="w-100" />
-                </div>
-                <div class="col-md-6">
+                    </div>
+                    <div class="col-md-6">
                     <RadzenLabel Text="Signature de chef de ligne" />
                     <RadzenTextBox Name="SignatureChefLigne"
                                    @bind-Value="@declaration.SignatureChefLigne" 
                                    Placeholder="Ex: MD, JM..." 
                                    class="w-100" />
-                </div>
+                    </div>
             </div>
 
             <!-- Champs masqués mais automatiquement définis -->
@@ -187,7 +187,7 @@
             </div>
         </RadzenTemplateForm>
     }
-</div>
+            </div>
 
 @code {
     private bool Loading = true;
@@ -220,16 +220,16 @@
          declaration.LigneId = 0;
          declaration.ProblemeId = 0;
         
-        // Initialisation de la date de déclaration
-        declaration.DateDeclaration = DateTime.Now;
-        declaration.DebutTempsArret = DateTime.Now;
+        // Initialisation de la date de déclaration (UTC)
+        declaration.DateDeclaration = DateTime.UtcNow;
+        declaration.DebutTempsArret = DateTime.UtcNow;
         
-        // Initialisation de l'heure de début d'arrêt au format string
-        var currentTime = DateTime.Now;
+        // Initialisation de l'heure de début d'arrêt au format string (UTC)
+        var currentTime = DateTime.UtcNow;
         declaration.DebutTempsArretString = $"{currentTime.Hour:D2}:{currentTime.Minute:D2}";
 
-        // Calculer la semaine/année
-        var now = DateTime.Now;
+        // Calculer la semaine/année (UTC)
+        var now = DateTime.UtcNow;
         var culture = System.Globalization.CultureInfo.CurrentCulture;
         WeekYear = $"S{culture.Calendar.GetWeekOfYear(now, culture.DateTimeFormat.CalendarWeekRule, culture.DateTimeFormat.FirstDayOfWeek):D2}/{now.Year}";
         declaration.SemaineAnnee = WeekYear;

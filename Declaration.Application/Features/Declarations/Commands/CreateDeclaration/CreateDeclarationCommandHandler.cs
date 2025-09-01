@@ -84,8 +84,8 @@ public class CreateDeclarationCommandHandler : IRequestHandler<CreateDeclaration
         }
         _logger.LogInformation("✅ HANDLER: Problème trouvé - Nom: {NameProb}, ID: {Id}", problem.NameProb, problem.Id);
 
-        // StartDowntime est automatiquement défini à l'heure actuelle
-        var startDowntime = TimeOnly.FromDateTime(DateTime.Now);
+        // StartDowntime est automatiquement défini à l'heure actuelle (UTC)
+        var startDowntime = TimeOnly.FromDateTime(DateTime.UtcNow);
         _logger.LogInformation("⏰ HANDLER: StartDowntime calculé: {StartDowntime}", startDowntime);
 
         _logger.LogInformation("🏗️ HANDLER: Création de l'entité DeclarationEntity...");

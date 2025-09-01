@@ -1,0 +1,1361 @@
+@page "/administration"
+@using Radzen
+@using Radzen.Blazor
+@using Declaration.Web.ApiClient
+@inject ApiClient Api
+@inject NavigationManager Nav
+
+
+<PageTitle>Administration</PageTitle>
+
+<div class="container-fluid">
+    <div class="row mb-4">
+        <div class="col-12">
+            <h2><i class="bi bi-gear-fill me-2"></i> Administration</h2>
+            <p class="text-muted">Gestion des données de référence du système</p>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(Error))
+    {
+        <RadzenAlert AlertStyle="AlertStyle.Danger" ShowCloseIcon="true" Close="@(() => Error = null)">
+            @Error
+        </RadzenAlert>
+    }
+
+    @if (!string.IsNullOrEmpty(Success))
+    {
+        <RadzenAlert AlertStyle="AlertStyle.Success" ShowCloseIcon="true" Close="@(() => Success = null)">
+            @Success
+        </RadzenAlert>
+    }
+
+    <!-- Section 1: Gestion des Personnes -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-header">
+                    <h5><i class="bi bi-people-fill me-2"></i> Gestion des Personnes</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <h6>Ajouter une Personne</h6>
+                            <RadzenTemplateForm TItem="PersonForm" Data="@newPersonForm" Submit="@AddPerson">
+                                <RadzenTextBox @bind-Value="newPersonForm.FullName" 
+                                             Name="FullName" 
+                                             Placeholder="Nom complet" 
+                                             class="w-100 mb-2" />
+                                <RadzenRequiredValidator Component="FullName" Text="Le nom est requis" />
+                                
+                                <RadzenDropDown TValue="string" 
+                                               @bind-Value="newPersonForm.Role" 
+                                               Data="@roleOptions" 
+                                               Name="Role" 
+                                               Placeholder="Sélectionner un rôle" 
+                                               class="w-100 mb-2" />
+                                <RadzenRequiredValidator Component="Role" Text="Le rôle est requis" />
+                                
+                                <RadzenButton Text="Ajouter" 
+                                             Icon="add" 
+                                             ButtonStyle="ButtonStyle.Success" 
+                                             ButtonType="ButtonType.Submit" 
+                                             class="w-100" />
+                            </RadzenTemplateForm>
+                        </div>
+                        <div class="col-md-6">
+                            <h6>Gestion des Personnes</h6>
+                            <div class="d-grid gap-2">
+                                <RadzenButton Text="Afficher la liste" 
+                                             Icon="list" 
+                                             ButtonStyle="ButtonStyle.Info" 
+                                             Click="@ShowPersonList" 
+                                             class="w-100" />
+                                <RadzenButton Text="Modifier une personne" 
+                                             Icon="edit" 
+                                             ButtonStyle="ButtonStyle.Primary" 
+                                             Click="@ShowEditModal" 
+                                             class="w-100" />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Section 2: Gestion des Lignes -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-header">
+                    <h5><i class="bi bi-diagram-3-fill me-2"></i> Gestion des Lignes</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <h6>Gestion des Lignes</h6>
+                            <div class="d-grid gap-2">
+                                <RadzenButton Text="Afficher la liste" 
+                                             Icon="list" 
+                                             ButtonStyle="ButtonStyle.Info" 
+                                             Click="@ShowLineList" 
+                                             class="w-100" />
+                                <RadzenButton Text="Modifier une ligne" 
+                                             Icon="edit" 
+                                             ButtonStyle="ButtonStyle.Primary" 
+                                             Click="@ShowEditLineModal" 
+                                             class="w-100" />
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <h6>Ajouter une Ligne</h6>
+                            <RadzenTemplateForm TItem="LineForm" Data="@newLineForm" Submit="@AddLine">
+                                <RadzenTextBox @bind-Value="newLineForm.Name" 
+                                             Name="Name" 
+                                             Placeholder="Nom de la ligne" 
+                                             class="w-100 mb-2" />
+                                <RadzenRequiredValidator Component="Name" Text="Le nom est requis" />
+                                
+                                <RadzenButton Text="Ajouter" 
+                                             Icon="add" 
+                                             ButtonStyle="ButtonStyle.Success" 
+                                             ButtonType="ButtonType.Submit" 
+                                             class="w-100" />
+                            </RadzenTemplateForm>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Section 3: Gestion des Problèmes -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-header">
+                    <h5><i class="bi bi-exclamation-triangle-fill me-2"></i> Gestion des Problèmes</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <h6>Gestion des Problèmes</h6>
+                            <div class="d-grid gap-2">
+                                <RadzenButton Text="Afficher la liste" 
+                                             Icon="list" 
+                                             ButtonStyle="ButtonStyle.Info" 
+                                             Click="@ShowProblemList" 
+                                             class="w-100" />
+                                <RadzenButton Text="Modifier un problème" 
+                                             Icon="edit" 
+                                             ButtonStyle="ButtonStyle.Primary" 
+                                             Click="@ShowEditProblemModal" 
+                                             class="w-100" />
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <h6>Ajouter un Problème</h6>
+                            <RadzenTemplateForm TItem="ProblemForm" Data="@newProblemForm" Submit="@AddProblem">
+                                <RadzenTextBox @bind-Value="newProblemForm.NameProb" 
+                                             Name="NameProb" 
+                                             Placeholder="Nom du problème" 
+                                             class="w-100 mb-2" />
+                                <RadzenRequiredValidator Component="NameProb" Text="Le nom est requis" />
+                                
+                                <RadzenButton Text="Ajouter" 
+                                             Icon="add" 
+                                             ButtonStyle="ButtonStyle.Success" 
+                                             ButtonType="ButtonType.Submit" 
+                                             class="w-100" />
+                            </RadzenTemplateForm>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Section 4: Gestion des Types de Défauts -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-header">
+                    <h5><i class="bi bi-tools me-2"></i> Gestion des Types de Défauts</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <h6>Gestion des Types de Défauts</h6>
+                            <div class="d-grid gap-2">
+                                <RadzenButton Text="Afficher la liste" 
+                                             Icon="list" 
+                                             ButtonStyle="ButtonStyle.Info" 
+                                             Click="@ShowDefectTypeList" 
+                                             class="w-100" />
+                                <RadzenButton Text="Modifier un type" 
+                                             Icon="edit" 
+                                             ButtonStyle="ButtonStyle.Primary" 
+                                             Click="@ShowEditDefectTypeModal" 
+                                             class="w-100" />
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <h6>Ajouter un Type de Défaut</h6>
+                            <RadzenTemplateForm TItem="DefectTypeForm" Data="@newDefectTypeForm" Submit="@AddDefectType">
+                                <RadzenTextBox @bind-Value="newDefectTypeForm.Name" 
+                                             Name="Name" 
+                                             Placeholder="Libellé du défaut" 
+                                             class="w-100 mb-2" />
+                                <RadzenRequiredValidator Component="Name" Text="Le libellé est requis" />
+                                
+                                <RadzenButton Text="Ajouter" 
+                                             Icon="add" 
+                                             ButtonStyle="ButtonStyle.Success" 
+                                             ButtonType="ButtonType.Submit" 
+                                             class="w-100" />
+                            </RadzenTemplateForm>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+<!-- Liste des Personnes (affiché conditionnellement) -->
+@if (showPersonList)
+{
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5><i class="bi bi-people-fill me-2"></i> Liste des Personnes (@persons.Count)</h5>
+                    <RadzenButton Text="Fermer" 
+                                 Icon="close" 
+                                 ButtonStyle="ButtonStyle.Light" 
+                                 Click="@ClosePersonList" />
+                </div>
+                <div class="card-body">
+                    <!-- Zone de recherche -->
+                    <div class="mb-3">
+                        <RadzenTextBox @bind-Value="personSearchText" 
+                                     Placeholder="Rechercher par nom ou rôle..." 
+                                     class="w-100" />
+                    </div>
+                    
+                    <!-- Liste des personnes avec RadzenDataGrid -->
+                    <RadzenDataGrid Data="@FilteredPersons" 
+                                   TItem="PersonDto" 
+                                   AllowPaging="true" 
+                                   AllowSorting="true" 
+                                   PageSize="10"
+                                   class="w-100">
+                        <Columns>
+                            <RadzenDataGridColumn Property="Id" Title="ID" Width="80px" />
+                            <RadzenDataGridColumn Property="FullName" Title="Nom Complet" Width="200px" />
+                            <RadzenDataGridColumn Property="Role" Title="Rôle" Width="150px" />
+                            <RadzenDataGridColumn Title="Statut" Width="100px">
+                                <Template Context="person">
+                                    <RadzenBadge Text="Actif" 
+                                                BadgeStyle="BadgeStyle.Success" />
+                                </Template>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn Title="Actions" Width="150px" TextAlign="TextAlign.Center">
+                                <Template Context="person">
+                                    <RadzenButton Icon="edit" 
+                                                Text="Modifier" 
+                                                ButtonStyle="ButtonStyle.Primary" 
+                                                Size="ButtonSize.Small"
+                                                Click="@(() => EditPerson(person))" />
+                                    <RadzenButton Icon="close" 
+                                                Text="Désactiver" 
+                                                ButtonStyle="ButtonStyle.Danger" 
+                                                Size="ButtonSize.Small"
+                                                Click="@(() => TogglePersonStatus(person))" />
+                                </Template>
+                            </RadzenDataGridColumn>
+                        </Columns>
+                    </RadzenDataGrid>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- Modal de modification des Personnes -->
+@if (showEditPersonModal)
+{
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5><i class="bi bi-person-edit me-2"></i> Modifier une Personne</h5>
+                    <RadzenButton Text="Fermer" 
+                                 Icon="close" 
+                                 ButtonStyle="ButtonStyle.Light" 
+                                 Click="@CloseEditPersonModal" />
+                </div>
+                <div class="card-body">
+                    <RadzenTemplateForm TItem="EditPersonForm" Data="@editPersonForm" Submit="@UpdatePersonFromModal">
+                        <div class="mb-3">
+                            <RadzenLabel Text="Sélectionner la personne à modifier *" />
+                            <RadzenDropDown TValue="int" 
+                                           @bind-Value="editPersonForm.SelectedPersonId" 
+                                           Data="@persons"
+                                           TextProperty="FullName"
+                                           ValueProperty="Id"
+                                           Placeholder="Choisir une personne..."
+                                           class="w-100"
+                                           Change="@OnPersonSelected" />
+                        </div>
+                        
+                        @if (editPersonForm.SelectedPersonId > 0)
+                        {
+                            <div class="mb-3">
+                                <RadzenLabel Text="Nom Complet *" />
+                                <RadzenTextBox @bind-Value="editPersonForm.FullName" 
+                                             Name="FullName" 
+                                             class="w-100" />
+                                <RadzenRequiredValidator Component="FullName" Text="Le nom complet est requis" />
+                            </div>
+                            
+                            <div class="mb-3">
+                                <RadzenLabel Text="Rôle *" />
+                                <RadzenDropDown TValue="string" 
+                                               @bind-Value="editPersonForm.Role" 
+                                               Data="@roleOptions" 
+                                               Name="Role" 
+                                               class="w-100" />
+                                <RadzenRequiredValidator Component="Role" Text="Le rôle est requis" />
+                            </div>
+                            
+                            <div class="d-flex gap-2">
+                                <RadzenButton Text="Mettre à jour" 
+                                             Icon="save" 
+                                             ButtonStyle="ButtonStyle.Success" 
+                                             ButtonType="ButtonType.Submit" 
+                                             class="flex-fill" />
+                                <RadzenButton Text="Annuler" 
+                                             Icon="cancel" 
+                                             ButtonStyle="ButtonStyle.Light" 
+                                             Click="@CloseEditPersonModal" 
+                                             class="flex-fill" />
+                            </div>
+                        }
+                    </RadzenTemplateForm>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- Modal de modification des Lignes -->
+@if (showEditLineModal)
+{
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5><i class="bi bi-diagram-3 me-2"></i> Modifier une Ligne</h5>
+                    <RadzenButton Text="Fermer" 
+                                 Icon="close" 
+                                 ButtonStyle="ButtonStyle.Light" 
+                                 Click="@CloseEditLineModal" />
+                </div>
+                <div class="card-body">
+                    <RadzenTemplateForm TItem="EditLineForm" Data="@editLineForm" Submit="@UpdateLineFromModal">
+                        <div class="mb-3">
+                            <RadzenLabel Text="Sélectionner la ligne à modifier *" />
+                            <RadzenDropDown TValue="int" 
+                                           @bind-Value="editLineForm.SelectedLineId" 
+                                           Data="@lines"
+                                           TextProperty="NameLine"
+                                           ValueProperty="Id"
+                                           Placeholder="Choisir une ligne..."
+                                           class="w-100"
+                                           Change="@OnLineSelected" />
+                        </div>
+                        
+                        @if (editLineForm.SelectedLineId > 0)
+                        {
+                            <div class="mb-3">
+                                <RadzenLabel Text="Nom de la Ligne *" />
+                                <RadzenTextBox @bind-Value="editLineForm.NameLine" 
+                                             Name="NameLine" 
+                                             class="w-100" />
+                                <RadzenRequiredValidator Component="NameLine" Text="Le nom de la ligne est requis" />
+                            </div>
+                            
+                            <div class="d-flex gap-2">
+                                <RadzenButton Text="Mettre à jour" 
+                                             Icon="save" 
+                                             ButtonStyle="ButtonStyle.Success" 
+                                             ButtonType="ButtonType.Submit" 
+                                             class="flex-fill" />
+                                <RadzenButton Text="Annuler" 
+                                             Icon="cancel" 
+                                             ButtonStyle="ButtonStyle.Light" 
+                                             Click="@CloseEditLineModal" 
+                                             class="flex-fill" />
+                            </div>
+                        }
+                    </RadzenTemplateForm>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- Liste des Lignes (affiché conditionnellement) -->
+@if (showLineList)
+{
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5><i class="bi bi-diagram-3-fill me-2"></i> Liste des Lignes (@lines.Count)</h5>
+                    <RadzenButton Text="Fermer" 
+                                 Icon="close" 
+                                 ButtonStyle="ButtonStyle.Light" 
+                                 Click="@CloseLineList" />
+                </div>
+                <div class="card-body">
+                    <!-- Zone de recherche -->
+                    <div class="mb-3">
+                        <RadzenTextBox @bind-Value="lineSearchText" 
+                                     Placeholder="Rechercher par nom de ligne..." 
+                                     class="w-100" />
+                    </div>
+                    
+                    <!-- Liste des lignes avec RadzenDataGrid -->
+                    <RadzenDataGrid Data="@FilteredLines" 
+                                   TItem="LineDto" 
+                                   AllowPaging="true" 
+                                   AllowSorting="true" 
+                                   PageSize="10"
+                                   class="w-100">
+                        <Columns>
+                            <RadzenDataGridColumn Property="Id" Title="ID" Width="80px" />
+                            <RadzenDataGridColumn Property="NameLine" Title="Nom de la Ligne" Width="200px" />
+                            <RadzenDataGridColumn Title="Statut" Width="100px">
+                                <Template Context="line">
+                                    <RadzenBadge Text="Active" 
+                                                BadgeStyle="BadgeStyle.Success" />
+                                </Template>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn Title="Actions" Width="150px" TextAlign="TextAlign.Center">
+                                <Template Context="line">
+                                    <RadzenButton Icon="edit" 
+                                                Text="Modifier" 
+                                                ButtonStyle="ButtonStyle.Primary" 
+                                                Size="ButtonSize.Small"
+                                                Click="@(() => EditLine(line))" />
+                                    <RadzenButton Icon="close" 
+                                                Text="Désactiver" 
+                                                ButtonStyle="ButtonStyle.Danger" 
+                                                Size="ButtonSize.Small"
+                                                Click="@(() => ToggleLineStatus(line))" />
+                                </Template>
+                            </RadzenDataGridColumn>
+                        </Columns>
+                    </RadzenDataGrid>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- Modal de modification des Problèmes -->
+@if (showEditProblemModal)
+{
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5><i class="bi bi-exclamation-triangle me-2"></i> Modifier un Problème</h5>
+                    <RadzenButton Text="Fermer" 
+                                 Icon="close" 
+                                 ButtonStyle="ButtonStyle.Light" 
+                                 Click="@CloseEditProblemModal" />
+                </div>
+                <div class="card-body">
+                    <RadzenTemplateForm TItem="EditProblemForm" Data="@editProblemForm" Submit="@UpdateProblemFromModal">
+                        <div class="mb-3">
+                            <RadzenLabel Text="Sélectionner le problème à modifier *" />
+                            <RadzenDropDown TValue="int" 
+                                           @bind-Value="editProblemForm.SelectedProblemId" 
+                                           Data="@problems"
+                                           TextProperty="Name"
+                                           ValueProperty="Id"
+                                           Placeholder="Choisir un problème..."
+                                           class="w-100"
+                                           Change="@OnProblemSelected" />
+                        </div>
+                        
+                        @if (editProblemForm.SelectedProblemId > 0)
+                        {
+                            <div class="mb-3">
+                                <RadzenLabel Text="Nom du Problème *" />
+                                <RadzenTextBox @bind-Value="editProblemForm.Name" 
+                                             Name="Name" 
+                                             class="w-100" />
+                                <RadzenRequiredValidator Component="Name" Text="Le nom du problème est requis" />
+                            </div>
+                            
+                            <div class="d-flex gap-2">
+                                <RadzenButton Text="Mettre à jour" 
+                                             Icon="save" 
+                                             ButtonStyle="ButtonStyle.Success" 
+                                             ButtonType="ButtonType.Submit" 
+                                             class="flex-fill" />
+                                <RadzenButton Text="Annuler" 
+                                             Icon="cancel" 
+                                             ButtonStyle="ButtonStyle.Light" 
+                                             Click="@CloseEditProblemModal" 
+                                             class="flex-fill" />
+                            </div>
+                        }
+                    </RadzenTemplateForm>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- Liste des Problèmes (affiché conditionnellement) -->
+@if (showProblemList)
+{
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5><i class="bi bi-exclamation-triangle-fill me-2"></i> Liste des Problèmes (@problems.Count)</h5>
+                    <RadzenButton Text="Fermer" 
+                                 Icon="close" 
+                                 ButtonStyle="ButtonStyle.Light" 
+                                 Click="@CloseProblemList" />
+                </div>
+                <div class="card-body">
+                    <!-- Zone de recherche -->
+                    <div class="mb-3">
+                        <RadzenTextBox @bind-Value="problemSearchText" 
+                                     Placeholder="Rechercher par nom de problème..." 
+                                     class="w-100" />
+                    </div>
+                    
+                    <!-- Liste des problèmes avec RadzenDataGrid -->
+                    <RadzenDataGrid Data="@FilteredProblems" 
+                                   TItem="ProblemDto" 
+                                   AllowPaging="true" 
+                                   AllowSorting="true" 
+                                   PageSize="10"
+                                   class="w-100">
+                        <Columns>
+                            <RadzenDataGridColumn Property="Id" Title="ID" Width="80px" />
+                            <RadzenDataGridColumn Property="NameProb" Title="Nom du Problème" Width="200px" />
+                            <RadzenDataGridColumn Title="Statut" Width="100px">
+                                <Template Context="problem">
+                                    <RadzenBadge Text="Actif" 
+                                                BadgeStyle="BadgeStyle.Success" />
+                                </Template>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn Title="Actions" Width="150px" TextAlign="TextAlign.Center">
+                                <Template Context="problem">
+                                    <RadzenButton Icon="edit" 
+                                                Text="Modifier" 
+                                                ButtonStyle="ButtonStyle.Primary" 
+                                                Size="ButtonSize.Small"
+                                                Click="@(() => EditProblem(problem))" />
+                                    <RadzenButton Icon="close" 
+                                                Text="Désactiver" 
+                                                ButtonStyle="ButtonStyle.Danger" 
+                                                Size="ButtonSize.Small"
+                                                Click="@(() => ToggleProblemStatus(problem))" />
+                                </Template>
+                            </RadzenDataGridColumn>
+                        </Columns>
+                    </RadzenDataGrid>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- Modal de modification des Types de Défauts -->
+@if (showEditDefectTypeModal)
+{
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5><i class="bi bi-bug me-2"></i> Modifier un Type de Défaut</h5>
+                    <RadzenButton Text="Fermer" 
+                                 Icon="close" 
+                                 ButtonStyle="ButtonStyle.Light" 
+                                 Click="@CloseEditDefectTypeModal" />
+                </div>
+                <div class="card-body">
+                    <RadzenTemplateForm TItem="EditDefectTypeForm" Data="@editDefectTypeForm" Submit="@UpdateDefectTypeFromModal">
+                        <div class="mb-3">
+                            <RadzenLabel Text="Sélectionner le type de défaut à modifier *" />
+                            <RadzenDropDown TValue="int" 
+                                           @bind-Value="editDefectTypeForm.SelectedDefectTypeId" 
+                                           Data="@defectTypes"
+                                           TextProperty="Name"
+                                           ValueProperty="Id"
+                                           Placeholder="Choisir un type de défaut..."
+                                           class="w-100"
+                                           Change="@OnDefectTypeSelected" />
+                        </div>
+                        
+                        @if (editDefectTypeForm.SelectedDefectTypeId > 0)
+                        {
+                            <div class="mb-3">
+                                <RadzenLabel Text="Nom du Type de Défaut *" />
+                                <RadzenTextBox @bind-Value="editDefectTypeForm.Name" 
+                                             Name="Name" 
+                                             class="w-100" />
+                                <RadzenRequiredValidator Component="Name" Text="Le nom du type de défaut est requis" />
+                            </div>
+                            
+                            <div class="d-flex gap-2">
+                                <RadzenButton Text="Mettre à jour" 
+                                             Icon="save" 
+                                             ButtonStyle="ButtonStyle.Success" 
+                                             ButtonType="ButtonType.Submit" 
+                                             class="flex-fill" />
+                                <RadzenButton Text="Annuler" 
+                                             Icon="cancel" 
+                                             ButtonStyle="ButtonStyle.Light" 
+                                             Click="@CloseEditDefectTypeModal" 
+                                             class="flex-fill" />
+                            </div>
+                        }
+                    </RadzenTemplateForm>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- Liste des Types de Défauts (affiché conditionnellement) -->
+@if (showDefectTypeList)
+{
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5><i class="bi bi-tools me-2"></i> Liste des Types de Défauts (@defectTypes.Count)</h5>
+                    <RadzenButton Text="Fermer" 
+                                 Icon="close" 
+                                 ButtonStyle="ButtonStyle.Light" 
+                                 Click="@CloseDefectTypeList" />
+                </div>
+                <div class="card-body">
+                    <!-- Zone de recherche -->
+                    <div class="mb-3">
+                        <RadzenTextBox @bind-Value="defectTypeSearchText" 
+                                     Placeholder="Rechercher par libellé..." 
+                                     class="w-100" />
+                    </div>
+                    
+                    <!-- Liste des types de défauts avec RadzenDataGrid -->
+                    <RadzenDataGrid Data="@FilteredDefectTypes" 
+                                   TItem="DefectTypeDto" 
+                                   AllowPaging="true" 
+                                   AllowSorting="true" 
+                                   PageSize="10"
+                                   class="w-100">
+                        <Columns>
+                            <RadzenDataGridColumn Property="Id" Title="ID" Width="80px" />
+                            <RadzenDataGridColumn Property="Name" Title="Libellé" Width="200px" />
+                            <RadzenDataGridColumn Title="Statut" Width="100px">
+                                <Template Context="defectType">
+                                    <RadzenBadge Text="Actif" 
+                                                BadgeStyle="BadgeStyle.Success" />
+                                </Template>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn Title="Actions" Width="150px" TextAlign="TextAlign.Center">
+                                <Template Context="defectType">
+                                    <RadzenButton Icon="edit" 
+                                                Text="Modifier" 
+                                                ButtonStyle="ButtonStyle.Primary" 
+                                                Size="ButtonSize.Small"
+                                                Click="@(() => EditDefectType(defectType))" />
+                                    <RadzenButton Icon="close" 
+                                                Text="Désactiver" 
+                                                ButtonStyle="ButtonStyle.Danger" 
+                                                Size="ButtonSize.Small"
+                                                Click="@(() => ToggleDefectTypeStatus(defectType))" />
+                                </Template>
+                            </RadzenDataGridColumn>
+                        </Columns>
+                    </RadzenDataGrid>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+</div> <!-- Fermeture du container-fluid -->
+
+@code {
+    private bool Loading = true;
+    private string? Error;
+    private string? Success;
+
+    // Données
+    private List<PersonDto> persons = new();
+    private List<LineDto> lines = new();
+    private List<ProblemDto> problems = new();
+    private List<DefectTypeDto> defectTypes = new();
+
+    // Formulaires
+    private PersonForm newPersonForm = new();
+    private LineForm newLineForm = new();
+    private ProblemForm newProblemForm = new();
+    private DefectTypeForm newDefectTypeForm = new();
+    private EditPersonForm editPersonForm = new();
+    private EditLineForm editLineForm = new();
+    private EditProblemForm editProblemForm = new();
+    private EditDefectTypeForm editDefectTypeForm = new();
+
+    // Options
+    private List<string> roleOptions = new() { "Qualité", "Technicien", "Ingénieur électrique", "Chef de ligne", "Opérateur" };
+
+    // Variables pour afficher/masquer les listes
+    private bool showPersonList = false;
+    private bool showLineList = false;
+    private bool showProblemList = false;
+    private bool showDefectTypeList = false;
+    private bool showEditPersonModal = false;
+    private bool showEditLineModal = false;
+    private bool showEditProblemModal = false;
+    private bool showEditDefectTypeModal = false;
+    private string personSearchText = string.Empty;
+    private string lineSearchText = string.Empty;
+    private string problemSearchText = string.Empty;
+    private string defectTypeSearchText = string.Empty;
+
+    // Propriétés filtrées pour la recherche
+    private List<PersonDto> FilteredPersons
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(personSearchText))
+                return persons;
+
+            return persons.Where(p => 
+                p.FullName.Contains(personSearchText, StringComparison.OrdinalIgnoreCase) ||
+                p.Role.Contains(personSearchText, StringComparison.OrdinalIgnoreCase)
+            ).ToList();
+        }
+    }
+
+    private List<LineDto> FilteredLines
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(lineSearchText))
+                return lines;
+
+            return lines.Where(l => 
+                l.NameLine.Contains(lineSearchText, StringComparison.OrdinalIgnoreCase)
+            ).ToList();
+        }
+    }
+
+    private List<ProblemDto> FilteredProblems
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(problemSearchText))
+                return problems;
+
+            return problems.Where(p => 
+                p.NameProb.Contains(problemSearchText, StringComparison.OrdinalIgnoreCase)
+            ).ToList();
+        }
+    }
+
+    private List<DefectTypeDto> FilteredDefectTypes
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(defectTypeSearchText))
+                return defectTypes;
+
+            return defectTypes.Where(d => 
+                d.Name.Contains(defectTypeSearchText, StringComparison.OrdinalIgnoreCase)
+            ).ToList();
+        }
+    }
+
+
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAllData();
+    }
+
+    private async Task LoadAllData()
+    {
+        try
+        {
+            Loading = true;
+            StateHasChanged();
+
+            Console.WriteLine("DEBUG: Début du chargement des données...");
+
+            // Charger toutes les données en parallèle
+            var personsTask = Api.Persons_GetAllAsync();
+            var linesTask = Api.Lines_GetAllAsync();
+            var problemsTask = Api.Problems_GetAllAsync();
+            var defectTypesTask = Api.DefectTypes_GetAllAsync();
+
+            await Task.WhenAll(personsTask, linesTask, problemsTask, defectTypesTask);
+
+            persons = (await personsTask).ToList();
+            lines = (await linesTask).ToList();
+            problems = (await problemsTask).ToList();
+            defectTypes = (await defectTypesTask).ToList();
+
+            Console.WriteLine($"DEBUG: Chargement terminé - {persons.Count} personnes, {lines.Count} lignes, {problems.Count} problèmes, {defectTypes.Count} types de défauts");
+        }
+        catch (Exception ex)
+        {
+            Error = $"Erreur lors du chargement des données: {ex.Message}";
+            Console.WriteLine($"DEBUG: Erreur de chargement: {ex.Message}");
+        }
+        finally
+        {
+            Loading = false;
+            StateHasChanged();
+        }
+    }
+
+    // === GESTION DE L'AFFICHAGE DE LA LISTE ===
+    private void ShowPersonList()
+    {
+        Console.WriteLine($"DEBUG: Affichage de la liste - {persons.Count} personnes disponibles");
+        showPersonList = true;
+        personSearchText = string.Empty;
+        StateHasChanged();
+    }
+
+    private void ClosePersonList()
+    {
+        showPersonList = false;
+        StateHasChanged();
+    }
+
+    private void ShowEditModal()
+    {
+        showPersonList = true;
+        personSearchText = string.Empty;
+        StateHasChanged();
+    }
+
+    private void CloseEditPersonModal()
+    {
+        showEditPersonModal = false;
+        StateHasChanged();
+    }
+
+    private void OnPersonSelected()
+    {
+        if (editPersonForm.SelectedPersonId > 0)
+        {
+            var person = persons.FirstOrDefault(p => p.Id == editPersonForm.SelectedPersonId);
+            if (person != null)
+            {
+                editPersonForm.FullName = person.FullName;
+                editPersonForm.Role = person.Role;
+                StateHasChanged();
+            }
+        }
+    }
+
+    private void OnLineSelected()
+    {
+        if (editLineForm.SelectedLineId > 0)
+        {
+            var line = lines.FirstOrDefault(l => l.Id == editLineForm.SelectedLineId);
+            if (line != null)
+            {
+                editLineForm.NameLine = line.NameLine;
+                StateHasChanged();
+            }
+        }
+    }
+
+    private void OnProblemSelected()
+    {
+        if (editProblemForm.SelectedProblemId > 0)
+        {
+            var problem = problems.FirstOrDefault(p => p.Id == editProblemForm.SelectedProblemId);
+            if (problem != null)
+            {
+                editProblemForm.Name = problem.NameProb;
+                StateHasChanged();
+            }
+        }
+    }
+
+    private void OnDefectTypeSelected()
+    {
+        if (editDefectTypeForm.SelectedDefectTypeId > 0)
+        {
+            var defectType = defectTypes.FirstOrDefault(d => d.Id == editDefectTypeForm.SelectedDefectTypeId);
+            if (defectType != null)
+            {
+                editDefectTypeForm.Name = defectType.Name;
+                StateHasChanged();
+            }
+        }
+    }
+
+    private async Task UpdatePersonFromModal(EditPersonForm form)
+    {
+        try
+        {
+            var personToUpdate = new PersonDto
+            {
+                Id = form.SelectedPersonId,
+                FullName = form.FullName,
+                Role = form.Role
+            };
+            
+            await Api.Persons_UpdateAsync(personToUpdate.Id, personToUpdate);
+            Success = "Personne mise à jour avec succès !";
+            showEditPersonModal = false;
+            showPersonList = true; // Rouvrir la liste pour montrer les modifications
+            await LoadAllData();
+        }
+        catch (Exception ex)
+        {
+            Error = $"Erreur lors de la mise à jour: {ex.Message}";
+        }
+    }
+
+    private async Task UpdateLineFromModal(EditLineForm form)
+    {
+        try
+        {
+            var lineToUpdate = new LineDto
+            {
+                Id = form.SelectedLineId,
+                NameLine = form.NameLine
+            };
+            
+            await Api.Lines_UpdateAsync(lineToUpdate.Id, lineToUpdate);
+            Success = "Ligne mise à jour avec succès !";
+            showEditLineModal = false;
+            showLineList = true; // Rouvrir la liste pour montrer les modifications
+            await LoadAllData();
+        }
+        catch (Exception ex)
+        {
+            Error = $"Erreur lors de la mise à jour: {ex.Message}";
+        }
+    }
+
+    private async Task UpdateProblemFromModal(EditProblemForm form)
+    {
+        try
+        {
+            var problemToUpdate = new UpdateProblemDto
+            {
+                NameProb = form.Name
+            };
+            
+            await Api.Problems_UpdateAsync(form.SelectedProblemId, problemToUpdate);
+            Success = "Problème mis à jour avec succès !";
+            showEditProblemModal = false;
+            showProblemList = true; // Rouvrir la liste pour montrer les modifications
+            await LoadAllData();
+        }
+        catch (Exception ex)
+        {
+            Error = $"Erreur lors de la mise à jour: {ex.Message}";
+        }
+    }
+
+    private async Task UpdateDefectTypeFromModal(EditDefectTypeForm form)
+    {
+        try
+        {
+            var defectTypeToUpdate = new DefectTypeDto
+            {
+                Id = form.SelectedDefectTypeId,
+                Name = form.Name
+            };
+            
+            await Api.DefectTypes_UpdateAsync(defectTypeToUpdate.Id, defectTypeToUpdate);
+            Success = "Type de défaut mis à jour avec succès !";
+            showEditDefectTypeModal = false;
+            showDefectTypeList = true; // Rouvrir la liste pour montrer les modifications
+            await LoadAllData();
+        }
+        catch (Exception ex)
+        {
+            Error = $"Erreur lors de la mise à jour: {ex.Message}";
+        }
+    }
+
+    // === GESTION DE L'AFFICHAGE DES LIGNES ===
+    private void ShowLineList()
+    {
+        Console.WriteLine($"DEBUG: Affichage de la liste des lignes - {lines.Count} lignes disponibles");
+        showLineList = true;
+        lineSearchText = string.Empty;
+        StateHasChanged();
+    }
+
+    private void CloseLineList()
+    {
+        showLineList = false;
+        StateHasChanged();
+    }
+
+    private void ShowEditLineModal()
+    {
+        showLineList = true;
+        lineSearchText = string.Empty;
+        StateHasChanged();
+    }
+
+    private void CloseEditLineModal()
+    {
+        showEditLineModal = false;
+        editLineForm = new();
+    }
+
+    // === GESTION DE L'AFFICHAGE DES PROBLÈMES ===
+    private void ShowProblemList()
+    {
+        Console.WriteLine($"DEBUG: Affichage de la liste des problèmes - {problems.Count} problèmes disponibles");
+        showProblemList = true;
+        problemSearchText = string.Empty;
+        StateHasChanged();
+    }
+
+    private void CloseProblemList()
+    {
+        showProblemList = false;
+        StateHasChanged();
+    }
+
+    private void ShowEditProblemModal()
+    {
+        showProblemList = true;
+        problemSearchText = string.Empty;
+        StateHasChanged();
+    }
+
+    private void CloseEditProblemModal()
+    {
+        showEditProblemModal = false;
+        editProblemForm = new();
+    }
+
+    // === GESTION DE L'AFFICHAGE DES TYPES DE DÉFAUTS ===
+    private void ShowDefectTypeList()
+    {
+        Console.WriteLine($"DEBUG: Affichage de la liste des types de défauts - {defectTypes.Count} types disponibles");
+        showDefectTypeList = true;
+        defectTypeSearchText = string.Empty;
+        StateHasChanged();
+    }
+
+    private void CloseDefectTypeList()
+    {
+        showDefectTypeList = false;
+        StateHasChanged();
+    }
+
+    private void ShowEditDefectTypeModal()
+    {
+        showDefectTypeList = true;
+        defectTypeSearchText = string.Empty;
+        StateHasChanged();
+    }
+
+    private void CloseEditDefectTypeModal()
+    {
+        showEditDefectTypeModal = false;
+        editDefectTypeForm = new();
+    }
+
+    // === GESTION DES PERSONNES ===
+    private async Task AddPerson(PersonForm form)
+    {
+        try
+        {
+            var dto = new CreatePersonDto
+            {
+                Id = 0, // L'ID sera généré automatiquement
+                FullName = form.FullName,
+                Role = form.Role
+            };
+            await Api.Persons_CreateAsync(dto);
+            Success = "Personne ajoutée avec succès !";
+            newPersonForm = new(); // Réinitialiser le formulaire
+            await LoadAllData();
+        }
+        catch (Exception ex)
+        {
+            Error = $"Erreur lors de l'ajout de la personne: {ex.Message}";
+        }
+    }
+
+    private async Task UpdatePerson(PersonDto person)
+    {
+        try
+        {
+            // Utiliser l'API pour mettre à jour la personne
+            await Api.Persons_UpdateAsync(person.Id, person);
+            Success = "Personne mise à jour avec succès !";
+            
+            // Recharger les données depuis l'API
+            await LoadAllData();
+        }
+        catch (Exception ex)
+        {
+            Error = $"Erreur lors de la mise à jour: {ex.Message}";
+        }
+    }
+
+    private void EditPerson(PersonDto person)
+    {
+        // Fermer la liste et ouvrir le modal d'édition
+        showPersonList = false;
+        showEditPersonModal = true;
+        
+        // Pré-remplir le formulaire avec les données de la personne
+        editPersonForm = new EditPersonForm
+        {
+            SelectedPersonId = person.Id,
+            FullName = person.FullName,
+            Role = person.Role
+        };
+        
+        StateHasChanged();
+    }
+
+    private async Task TogglePersonStatus(PersonDto person)
+    {
+        try
+        {
+            // Utiliser l'API pour désactiver la personne
+            await Api.Persons_DisableAsync(person.Id);
+            Success = $"Personne '{person.FullName}' désactivée avec succès !";
+            
+            // Recharger les données depuis l'API
+            await LoadAllData();
+        }
+        catch (Exception ex)
+        {
+            Error = $"Erreur lors de la désactivation: {ex.Message}";
+        }
+    }
+
+    // === GESTION DES LIGNES ===
+    private async Task AddLine(LineForm form)
+    {
+        try
+        {
+            var dto = new CreateLineDto
+            {
+                NameLine = form.Name,
+                TeamLeader = "", // Valeur par défaut
+                Customer = "" // Valeur par défaut
+            };
+            await Api.Lines_CreateAsync(dto);
+            Success = "Ligne ajoutée avec succès !";
+            newLineForm = new(); // Réinitialiser le formulaire
+            await LoadAllData();
+        }
+        catch (Exception ex)
+        {
+            Error = $"Erreur lors de l'ajout de la ligne: {ex.Message}";
+        }
+    }
+
+    private void EditLine(LineDto line)
+    {
+        // Fermer la liste et ouvrir le modal d'édition
+        showLineList = false;
+        showEditLineModal = true;
+        
+        // Pré-remplir le formulaire avec les données de la ligne
+        editLineForm = new EditLineForm
+        {
+            SelectedLineId = line.Id,
+            NameLine = line.NameLine
+        };
+        
+        StateHasChanged();
+    }
+
+    private async Task ToggleLineStatus(LineDto line)
+    {
+        try
+        {
+            await Api.Lines_DisableAsync(line.Id);
+            Success = $"Ligne '{line.NameLine}' désactivée avec succès !";
+            await LoadAllData();
+        }
+        catch (Exception ex)
+        {
+            Error = $"Erreur lors de la modification du statut: {ex.Message}";
+        }
+    }
+
+    // === GESTION DES PROBLÈMES ===
+    private async Task AddProblem(ProblemForm form)
+    {
+        try
+        {
+            var dto = new CreateProblemDto
+            {
+                NameProb = form.NameProb
+            };
+            await Api.Problems_CreateAsync(dto);
+            Success = "Problème ajouté avec succès !";
+            newProblemForm = new(); // Réinitialiser le formulaire
+            await LoadAllData();
+        }
+        catch (Exception ex)
+        {
+            Error = $"Erreur lors de l'ajout du problème: {ex.Message}";
+        }
+    }
+
+    private void EditProblem(ProblemDto problem)
+    {
+        // Fermer la liste et ouvrir le modal d'édition
+        showProblemList = false;
+        showEditProblemModal = true;
+        
+        // Pré-remplir le formulaire avec les données du problème
+        editProblemForm = new EditProblemForm
+        {
+            SelectedProblemId = problem.Id,
+            Name = problem.NameProb
+        };
+        
+        StateHasChanged();
+    }
+
+    private async Task ToggleProblemStatus(ProblemDto problem)
+    {
+        try
+        {
+            await Api.Problems_DisableAsync(problem.Id);
+            Success = $"Problème '{problem.NameProb}' désactivé avec succès !";
+            await LoadAllData();
+        }
+        catch (Exception ex)
+        {
+            Error = $"Erreur lors de la modification du statut: {ex.Message}";
+        }
+    }
+
+    // === GESTION DES TYPES DE DÉFAUTS ===
+    private async Task AddDefectType(DefectTypeForm form)
+    {
+        try
+        {
+            var dto = new CreateDefectTypeDto
+            {
+                Name = form.Name
+            };
+            await Api.DefectTypes_CreateAsync(dto);
+            Success = "Type de défaut ajouté avec succès !";
+            newDefectTypeForm = new(); // Réinitialiser le formulaire
+            await LoadAllData();
+        }
+        catch (Exception ex)
+        {
+            Error = $"Erreur lors de l'ajout du type de défaut: {ex.Message}";
+        }
+    }
+
+    private void EditDefectType(DefectTypeDto defectType)
+    {
+        // Fermer la liste et ouvrir le modal d'édition
+        showDefectTypeList = false;
+        showEditDefectTypeModal = true;
+        
+        // Pré-remplir le formulaire avec les données du type de défaut
+        editDefectTypeForm = new EditDefectTypeForm
+        {
+            SelectedDefectTypeId = defectType.Id,
+            Name = defectType.Name
+        };
+        
+        StateHasChanged();
+    }
+
+    private async Task ToggleDefectTypeStatus(DefectTypeDto defectType)
+    {
+        try
+        {
+            await Api.DefectTypes_DisableAsync(defectType.Id);
+            Success = $"Type de défaut '{defectType.Name}' désactivé avec succès !";
+            await LoadAllData();
+        }
+        catch (Exception ex)
+        {
+            Error = $"Erreur lors de la modification du statut: {ex.Message}";
+        }
+    }
+
+    // === MODÈLES DE FORMULAIRES ===
+    public class PersonForm
+    {
+        public string FullName { get; set; } = string.Empty;
+        public string Role { get; set; } = string.Empty;
+    }
+
+    public class LineForm
+    {
+        public string Name { get; set; } = string.Empty;
+    }
+
+    public class ProblemForm
+    {
+        public string NameProb { get; set; } = string.Empty;
+    }
+
+    public class DefectTypeForm
+    {
+        public string Name { get; set; } = string.Empty;
+    }
+
+    public class EditPersonForm
+    {
+        public int SelectedPersonId { get; set; }
+        public string FullName { get; set; } = string.Empty;
+        public string Role { get; set; } = string.Empty;
+    }
+
+    public class EditLineForm
+    {
+        public int SelectedLineId { get; set; }
+        public string NameLine { get; set; } = string.Empty;
+    }
+
+    public class EditProblemForm
+    {
+        public int SelectedProblemId { get; set; }
+        public string Name { get; set; } = string.Empty;
+    }
+
+    public class EditDefectTypeForm
+    {
+        public int SelectedDefectTypeId { get; set; }
+        public string Name { get; set; } = string.Empty;
+    }
+}

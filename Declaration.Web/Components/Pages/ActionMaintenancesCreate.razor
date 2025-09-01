@@ -196,12 +196,12 @@
             // Nav.NavigateTo("/declarations");
         }
         
-        // Initialiser automatiquement l'heure de réparation avec l'heure actuelle
-        var currentTime = DateTime.Now;
+        // Initialiser automatiquement l'heure de réparation avec l'heure actuelle (UTC)
+        var currentTime = DateTime.UtcNow;
         Model.RepairTimeString = $"{currentTime.Hour:D2}:{currentTime.Minute:D2}";
         Console.WriteLine($"Heure de réparation initialisée automatiquement: {Model.RepairTimeString}");
         
-        // Initialiser automatiquement l'heure de fin avec l'heure actuelle
+        // Initialiser automatiquement l'heure de fin avec l'heure actuelle (UTC)
         Model.EndTimeString = $"{currentTime.Hour:D2}:{currentTime.Minute:D2}";
         Console.WriteLine($"Heure de fin initialisée automatiquement: {Model.EndTimeString}");
         
@@ -256,9 +256,9 @@
     {
         try
         {
-            // Si l'heure de réparation est vide, utiliser l'heure actuelle
+            // Si l'heure de réparation est vide, utiliser l'heure actuelle (UTC)
             var repairTimeString = string.IsNullOrEmpty(Model.RepairTimeString) 
-                ? DateTime.Now.ToString("HH:mm") 
+                ? DateTime.UtcNow.ToString("HH:mm") 
                 : Model.RepairTimeString;
             
             if (TimeSpan.TryParse(repairTimeString, out var startTime) && 
@@ -310,8 +310,8 @@
             Submitting = true;
             Error = Success = null;
 
-            // Mettre à jour automatiquement l'heure de fin avec l'heure actuelle lors de l'enregistrement
-            var currentTime = DateTime.Now;
+            // Mettre à jour automatiquement l'heure de fin avec l'heure actuelle lors de l'enregistrement (UTC)
+            var currentTime = DateTime.UtcNow;
             Model.EndTimeString = $"{currentTime.Hour:D2}:{currentTime.Minute:D2}";
             Console.WriteLine($"Heure de fin mise à jour automatiquement lors de l'enregistrement: {Model.EndTimeString}");
             

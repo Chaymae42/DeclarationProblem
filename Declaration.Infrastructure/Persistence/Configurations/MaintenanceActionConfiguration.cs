@@ -31,11 +31,13 @@ public class MaintenanceActionConfiguration : IEntityTypeConfiguration<Maintenan
        );
         builder.Property(x => x.RepairTime)
                    .HasConversion(timeNullable)
-                   .HasColumnType("time");
+                   .HasColumnType("time")
+                   .HasDefaultValueSql("GETUTCDATE()"); // Valeur par défaut UTC
 
         builder.Property(x => x.EndTime)
             .HasConversion(timeNullable)
-            .HasColumnType("time");
+            .HasColumnType("time")
+            .HasDefaultValueSql("GETUTCDATE()"); // Valeur par défaut UTC
 
         // Configuration pour TotalMinutes
         builder.Property(x => x.TotalMinutes)
