@@ -2,6 +2,8 @@
 @using Radzen
 @using Radzen.Blazor
 @using Declaration.Web.ApiClient
+@using Declaration.Web.Models
+@using System.Text.Json
 @inject ApiClient Api
 @inject NavigationManager Nav
 
@@ -96,6 +98,22 @@
                                    class="w-100" />
                 </div>
                     </div>
+
+            <!-- Station -->
+            <div class="row mb-3">
+                <div class="col-md-3">
+                    <RadzenLabel Text="Station *" />
+                    <RadzenDropDown Name="StationId"
+                                   TValue="int"
+                                   @bind-Value="@declaration.StationId"
+                                   Data="@stations"
+                                   TextProperty="Name"
+                                   ValueProperty="Id"
+                                   Placeholder="Sélectionner une station..."
+                                   class="w-100" />
+                    <RadzenCompareValidator Component="StationId" Value="0" Operator="CompareOperator.NotEqual" Text="La station est requise" Popup="true" />
+                </div>
+            </div>
 
             <!-- Détails de la Déclaration -->
             <div class="row mb-3">
@@ -199,6 +217,7 @@
      List<ClientModel> clients = new List<ClientModel>();
      List<ChefDeLigneModel> chefsDeLigne = new List<ChefDeLigneModel>();
      List<LineModel> lignes = new List<LineModel>();
+     List<StationModel> stations = new List<StationModel>();
      List<ProblemeModel> problemes = new List<ProblemeModel>();
 
     
@@ -213,6 +232,18 @@
     protected override async Task OnInitializedAsync()
     {
         Console.WriteLine("DEBUG: OnInitializedAsync - Début");
+        await LoadAllData();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // Rafraîchissement automatique à chaque visite de la page
+        await LoadAllData();
+    }
+
+    private async Task LoadAllData()
+    {
+        Console.WriteLine("DEBUG: LoadAllData - Début");
         
                  // Réinitialiser les champs de sélection pour éviter d'afficher d'anciennes valeurs
          declaration.ClientId = 0;
@@ -238,9 +269,10 @@
          await LoadClients();
          await LoadChefsDeLigne();
          await LoadLignes();
+         await LoadStations();
          await LoadProblemes();
         
-                 Console.WriteLine($"DEBUG: Initialisation - {clients.Count} clients, {chefsDeLigne.Count} chefs, {lignes.Count} lignes, {problemes.Count} problèmes");
+                 Console.WriteLine($"DEBUG: Initialisation - {clients.Count} clients, {chefsDeLigne.Count} chefs, {lignes.Count} lignes, {stations.Count} stations, {problemes.Count} problèmes");
         
         // Forcer le rafraîchissement de l'interface
         StateHasChanged();
@@ -413,6 +445,86 @@
         }
     }
 
+    private async Task LoadStations()
+    {
+        try
+        {
+            Console.WriteLine("DEBUG: LoadStations - Début");
+            Console.WriteLine("DEBUG: Tentative d'appel à Api.Station_GetAllAsync()...");
+            
+            // Test avec appel HTTP direct pour diagnostiquer
+            try
+            {
+                using var httpClient = new HttpClient();
+                var response = await httpClient.GetAsync("https://localhost:7001/api/station");
+                Console.WriteLine($"DEBUG: HTTP direct - Status: {response.StatusCode}");
+                
+                if (response.IsSuccessStatusCode)
+                {
+                    var jsonContent = await response.Content.ReadAsStringAsync();
+                    Console.WriteLine($"DEBUG: HTTP direct - Contenu: {jsonContent}");
+                }
+            }
+            catch (Exception httpEx)
+            {
+                Console.WriteLine($"DEBUG: HTTP direct - Erreur: {httpEx.Message}");
+            }
+            
+            // Charger depuis l'API - utiliser les vraies stations de la base de données
+            var stationsResult = await Api.Station_GetAllAsync();
+            Console.WriteLine($"DEBUG: API retourne {stationsResult?.Count ?? 0} stations");
+            
+            if (stationsResult != null && stationsResult.Count > 0)
+            {
+                Console.WriteLine("DEBUG: Détail des stations reçues de l'API:");
+                foreach (var station in stationsResult)
+                {
+                    Console.WriteLine($"  - ID: {station.Id}, Name: {station.Name}, IsDisabled: {station.IsDisabled}");
+                }
+                
+                // Utiliser les vraies stations de la base de données
+                stations = stationsResult
+                    .Select(s => new StationModel 
+                    { 
+                        Id = s.Id, 
+                        Name = s.Name ?? $"Station {s.Id}" 
+                    })
+                    .ToList();
+                
+                Console.WriteLine($"DEBUG: Stations chargées depuis la BD: {stations.Count}");
+            }
+            else
+            {
+                Console.WriteLine("DEBUG: Aucune station reçue de l'API, utilisation de données de test");
+                // Si aucune station, utiliser des données de test
+                stations = new List<StationModel>
+                {
+                    new StationModel { Id = 1, Name = "Station 1 - Production" },
+                    new StationModel { Id = 2, Name = "Station 2 - Assemblage" },
+                    new StationModel { Id = 3, Name = "Station 3 - Test" }
+                };
+            }
+            
+            Console.WriteLine($"DEBUG: Total stations finales: {stations.Count}");
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            Error = $"Erreur lors du chargement des stations: {ex.Message}";
+            Console.WriteLine($"DEBUG: Erreur chargement stations: {ex.Message}");
+            Console.WriteLine($"DEBUG: Stack trace: {ex.StackTrace}");
+            
+            // En cas d'erreur, ajouter des données de test
+            stations = new List<StationModel>
+            {
+                new StationModel { Id = 1, Name = "Station 1 - Production" },
+                new StationModel { Id = 2, Name = "Station 2 - Assemblage" },
+                new StationModel { Id = 3, Name = "Station 3 - Test" }
+            };
+            StateHasChanged();
+        }
+    }
+
     private async Task LoadProblemes()
     {
         try
@@ -520,10 +632,13 @@
              }
 
              // On crée directement le DTO de déclaration avec les IDs du formulaire
-            var declarationDto = new CreateDeclarationDto
+            var declarationDto = new Declaration.Web.ApiClient.CreateDeclarationDto
             {
                  // On utilise l'ID de la ligne que l'utilisateur a sélectionné
                  LineId = declaration.LigneId,
+                 
+                 // On utilise l'ID de la station que l'utilisateur a sélectionnée
+                 StationId = declaration.StationId,
                  
                  // On utilise l'ID de la personne trouvé via la matricule
                  PersonId = personId,
@@ -535,7 +650,7 @@
                  TmpNumber = declaration.NumeroTMP ?? string.Empty
              };
 
-            Console.WriteLine($"DEBUG: Envoi du DTO de déclaration : LineId={declarationDto.LineId}, PersonId={declarationDto.PersonId}, ProblemId={declarationDto.ProblemId}");
+            Console.WriteLine($"DEBUG: Envoi du DTO de déclaration : LineId={declarationDto.LineId}, StationId={declarationDto.StationId}, PersonId={declarationDto.PersonId}, ProblemId={declarationDto.ProblemId}");
 
             // On appelle directement la création de la déclaration
             var createdDeclaration = await Api.Declarations_CreateAsync(declarationDto);
@@ -662,22 +777,29 @@
     private void GoBack() => Nav.NavigateTo("/declarations");
 
     // Modèles de données
-         public class DeclarationModel
-     {
-         public int ClientId { get; set; }        // ID du client (pas le nom)
-         public int ChefDeLigneId { get; set; }  // ID du chef de ligne (pas le nom)
-         public int LigneId { get; set; }        // ID de la ligne (pas le nom)
-         public string SemaineAnnee { get; set; } = "S35/2025";
-         public string Matricule { get; set; } = string.Empty;
-         public int ProblemeId { get; set; }
-         public DateTime DateDeclaration { get; set; }
-         public DateTime DebutTempsArret { get; set; }
-         public string DebutTempsArretString { get; set; } = string.Empty;
-         public string NumeroTMP { get; set; } = string.Empty;
-         public string SignatureChefLigne { get; set; } = string.Empty;
-     }
+             public class DeclarationModel
+    {
+        public int ClientId { get; set; }        // ID du client (pas le nom)
+        public int ChefDeLigneId { get; set; }  // ID du chef de ligne (pas le nom)
+        public int LigneId { get; set; }        // ID de la ligne (pas le nom)
+        public int StationId { get; set; }      // ID de la station (pas le nom)
+        public string SemaineAnnee { get; set; } = "S35/2025";
+        public string Matricule { get; set; } = string.Empty;
+        public int ProblemeId { get; set; }
+        public DateTime DateDeclaration { get; set; }
+        public DateTime DebutTempsArret { get; set; }
+        public string DebutTempsArretString { get; set; } = string.Empty;
+        public string NumeroTMP { get; set; } = string.Empty;
+        public string SignatureChefLigne { get; set; } = string.Empty;
+    }
 
     public class ClientModel
+    {
+        public int Id { get; set; }
+        public string Name { get; set; } = string.Empty;
+    }
+
+    public class StationModel
     {
         public int Id { get; set; }
         public string Name { get; set; } = string.Empty;

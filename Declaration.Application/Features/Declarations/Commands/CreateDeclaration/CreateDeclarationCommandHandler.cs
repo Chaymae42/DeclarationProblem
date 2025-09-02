@@ -2,6 +2,7 @@
 using Declaration.Application.Features.Declarations.DTOs;
 using Declaration.Domain.Entities;
 using Declaration.Domain.Interfaces;
+using Declaration.Application.Common.Interfaces;
 using MediatR;
 using Declaration.Application.Interfaces;
 using Declaration.Domain.Events;
@@ -19,6 +20,7 @@ public class CreateDeclarationCommandHandler : IRequestHandler<CreateDeclaration
     private readonly IPersonRepository _persons;
     private readonly ILineRepository _lines;
     private readonly IProblemRepository _problems;
+    private readonly IStationRepository _stations;
     private readonly IDeclarationRepository _repo;
     private readonly CustomNotificationPublisher _notificationPublisher;
     private readonly ILogger<CreateDeclarationCommandHandler> _logger;
@@ -30,14 +32,16 @@ public class CreateDeclarationCommandHandler : IRequestHandler<CreateDeclaration
         IPersonRepository persons,
         ILineRepository lines,
         IProblemRepository problems,
+        IStationRepository stations,
         CustomNotificationPublisher notificationPublisher,
         ILogger<CreateDeclarationCommandHandler> logger)
     {
         _declarations = declarations;
         _persons = persons;
         _lines = lines;
-        _notificationPublisher = notificationPublisher;
         _problems = problems;
+        _stations = stations;
+        _notificationPublisher = notificationPublisher;
         _logger = logger;
     }
    
@@ -84,6 +88,16 @@ public class CreateDeclarationCommandHandler : IRequestHandler<CreateDeclaration
         }
         _logger.LogInformation("✅ HANDLER: Problème trouvé - Nom: {NameProb}, ID: {Id}", problem.NameProb, problem.Id);
 
+        // Vérifier que la station existe
+        _logger.LogInformation("⚠️ HANDLER: Recherche de la station avec ID: {StationId}", d.StationId);
+        var station = await _stations.GetByIdAsync(d.StationId);
+        if (station == null)
+        {
+            _logger.LogError("❌ HANDLER: Station avec ID {StationId} introuvable", d.StationId);
+            throw new ArgumentException($"Station introuvable: {d.StationId}. Veuillez vérifier que cette station existe dans la base de données.");
+        }
+        _logger.LogInformation("✅ HANDLER: Station trouvée - Nom: {Name}, ID: {Id}", station.Name, station.Id);
+
         // StartDowntime est automatiquement défini à l'heure actuelle (UTC)
         var startDowntime = TimeOnly.FromDateTime(DateTime.UtcNow);
         _logger.LogInformation("⏰ HANDLER: StartDowntime calculé: {StartDowntime}", startDowntime);
@@ -94,6 +108,7 @@ public class CreateDeclarationCommandHandler : IRequestHandler<CreateDeclaration
             PersonId = person.Id,
             LineId = line.Id,
             ProblemId = problem.Id,
+            StationId = d.StationId,
 
             StartDowntime = startDowntime,  // Heure actuelle automatique
             TMPNumber = d.TmpNumber,        // Utiliser TmpNumber du DTO
@@ -152,6 +167,7 @@ public class CreateDeclarationCommandHandler : IRequestHandler<CreateDeclaration
             PersonId = entity.PersonId,
             LineId = entity.LineId,
             ProblemId = entity.ProblemId,
+            StationId = entity.StationId,
 
             // Snapshots
             TeamLeader = entity.TeamLeader,
@@ -160,6 +176,7 @@ public class CreateDeclarationCommandHandler : IRequestHandler<CreateDeclaration
             // Navigation simplifiée
             PersonName = person.FullName,
             LineName = line.NameLine,
+            StationName = station?.Name,
             Problem = problem.NameProb,     // Alias pour ProblemName
 
             // Propriétés pour l'affichage

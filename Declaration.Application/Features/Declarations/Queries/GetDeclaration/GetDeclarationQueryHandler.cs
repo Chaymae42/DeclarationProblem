@@ -1,6 +1,7 @@
 ﻿// src/Core/Declaration.Application/Features/Declarations/Queries/GetDeclaration/GetDeclarationQueryHandler.cs
 using Declaration.Application.Features.Declarations.DTOs;
 using Declaration.Domain.Interfaces;
+using Declaration.Application.Common.Interfaces;
 using MediatR;
 
 namespace Declaration.Application.Features.Declarations.Queries.GetDeclaration;
@@ -11,17 +12,20 @@ public class GetDeclarationQueryHandler : IRequestHandler<GetDeclarationQuery, D
     private readonly IPersonRepository _persons;
     private readonly ILineRepository _lines;
     private readonly IProblemRepository _problems;
+    private readonly IStationRepository _stations;
 
     public GetDeclarationQueryHandler(
         IDeclarationRepository declarations,
         IPersonRepository persons,
         ILineRepository lines,
-        IProblemRepository problems)
+        IProblemRepository problems,
+        IStationRepository stations)
     {
         _declarations = declarations;
         _persons = persons;
         _lines = lines;
         _problems = problems;
+        _stations = stations;
     }
 
     public async Task<DeclarationDto?> Handle(GetDeclarationQuery request, CancellationToken ct)
@@ -33,6 +37,7 @@ public class GetDeclarationQueryHandler : IRequestHandler<GetDeclarationQuery, D
         var person = await _persons.GetByIdAsync(e.PersonId, ct);
         var line = await _lines.GetByIdAsync(e.LineId, ct);
         var problem = await _problems.GetByIdAsync(e.ProblemId, ct);
+        var station = e.StationId.HasValue ? await _stations.GetByIdAsync(e.StationId.Value) : null;
 
         return new DeclarationDto
         {
@@ -46,6 +51,7 @@ public class GetDeclarationQueryHandler : IRequestHandler<GetDeclarationQuery, D
             PersonId = e.PersonId,
             LineId = e.LineId,
             ProblemId = e.ProblemId,
+            StationId = e.StationId,
 
             // Snapshots (déjà sur l'entité)
             TeamLeader = e.TeamLeader,
@@ -54,6 +60,7 @@ public class GetDeclarationQueryHandler : IRequestHandler<GetDeclarationQuery, D
             // Pour l'UI (navigations)
             PersonName = person?.FullName,
             LineName = line?.NameLine,
+            StationName = station?.Name,
             Customer = line?.Customer,
             NameLine = line?.NameLine,
             Problem = e.ProblemName

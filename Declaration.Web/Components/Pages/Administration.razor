@@ -798,6 +798,12 @@
         await LoadAllData();
     }
 
+    protected override async Task OnParametersSetAsync()
+    {
+        // Rafraîchissement automatique à chaque visite de la page
+        await LoadAllData();
+    }
+
     private async Task LoadAllData()
     {
         try

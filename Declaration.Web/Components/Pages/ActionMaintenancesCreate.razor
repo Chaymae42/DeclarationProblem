@@ -176,6 +176,17 @@
 
     protected override async Task OnInitializedAsync()
     {
+        await LoadPageData();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // Rafraîchissement automatique à chaque visite de la page
+        await LoadPageData();
+    }
+
+    private async Task LoadPageData()
+    {
         // Récupérer automatiquement l'ID de la déclaration depuis l'URL
         var uri = Nav.ToAbsoluteUri(Nav.Uri);
         var query = System.Web.HttpUtility.ParseQueryString(uri.Query);

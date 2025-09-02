@@ -2,8 +2,11 @@
 @using Radzen
 @using Radzen.Blazor
 @using Declaration.Web.ApiClient
+@using Declaration.Web.Components
 @inject ApiClient Api
 @inject NavigationManager Nav
+@inject DialogService DialogService
+@inject ILogger<MaintenanceActions> Logger
 
 <PageTitle>Actions de Maintenance</PageTitle>
 
@@ -36,6 +39,26 @@
             <p class="mt-2">Chargement des déclarations...</p>
         </div>
     }
+    else if (!string.IsNullOrEmpty(Error))
+    {
+        <div class="alert alert-danger">
+            <h5><i class="bi bi-exclamation-triangle me-2"></i>Erreur de chargement</h5>
+            <p>@Error</p>
+            <button class="btn btn-outline-danger" @onclick="LoadDeclarations">
+                <i class="bi bi-arrow-clockwise me-2"></i>Réessayer
+            </button>
+        </div>
+    }
+    else if (activeDeclarations.Count == 0 && completedDeclarations.Count == 0)
+    {
+        <div class="alert alert-info">
+            <h5><i class="bi bi-info-circle me-2"></i>Aucune déclaration trouvée</h5>
+            <p>Aucune déclaration n'est actuellement en cours ou terminée.</p>
+            <button class="btn btn-outline-primary" @onclick="LoadDeclarations">
+                <i class="bi bi-arrow-clockwise me-2"></i>Actualiser
+            </button>
+        </div>
+    }
     else
     {
         <!-- Tableau des Déclarations -->
@@ -60,6 +83,8 @@
                     <Columns>
                         <RadzenDataGridColumn Property="LineName" Title="Ligne" Width="200px" />
                         
+                        <RadzenDataGridColumn Property="StationName" Title="Station" Width="200px" />
+                        
                         <RadzenDataGridColumn Property="ProblemName" Title="Problème" Width="250px" />
                         
                         <RadzenDataGridColumn Property="TeamLeader" Title="Chef de Ligne" Width="180px" />
@@ -81,7 +106,7 @@
                                                  ButtonStyle="ButtonStyle.Info"
                                                  Size="ButtonSize.Small"
                                                  Title="Créer Action de Maintenance"
-                                                 Click="@(() => EditDeclaration(decl.Id, "maintenance"))" />
+                                                 Click="@(() => RequestMaintenanceAccess(decl.Id))" />
                                 }
                                 else if (status == "1")
                                 {
@@ -90,7 +115,7 @@
                                                  ButtonStyle="ButtonStyle.Warning"
                                                  Size="ButtonSize.Small"
                                                  Title="Créer Traceability"
-                                                 Click="@(() => EditDeclaration(decl.Id, "traceability"))" />
+                                                 Click="@(() => RequestTraceabilityAccess(decl.Id))" />
                                 }
                                 else
                                 {
@@ -107,6 +132,7 @@
     }
 
 
+
 </div>
 
 @code {
@@ -118,26 +144,38 @@
     private List<DeclarationDto> activeDeclarations = new(); // Déclarations actives (statut 0 et 1)
     private List<DeclarationDto> completedDeclarations = new(); // Déclarations terminées (statut 2)
     private Dictionary<int, string> declarationStatuses = new(); // Cache des statuts
+    
+    // Variables pour la vérification de matricule
+    private int pendingDeclarationId = 0;
 
 
     protected override async Task OnInitializedAsync()
     {
+        Logger.LogInformation("Initialisation de la page Actions de Maintenance");
+        await TestApiConnection();
         await LoadDeclarations();
+    }
+
+    private async Task TestApiConnection()
+    {
+        try
+        {
+            Logger.LogInformation("Test de connectivité API en cours...");
+            // Test simple pour vérifier que l'API répond
+            var testResult = await Api.Declarations_GetAllAsync();
+            Logger.LogInformation("API accessible - {Count} déclarations trouvées", testResult?.Count() ?? 0);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "API non accessible - {Message}", ex.Message);
+            Error = $"L'API n'est pas accessible. Vérifiez que le serveur est démarré. Erreur: {ex.Message}";
+        }
     }
 
     protected override async Task OnParametersSetAsync()
     {
-        // Vérifier si on doit rafraîchir les données
-        var uri = new Uri(Nav.Uri);
-        var query = System.Web.HttpUtility.ParseQueryString(uri.Query);
-        var refresh = query["refresh"];
-        
-        if (refresh == "true")
-        {
-            await LoadDeclarations();
-            // Nettoyer l'URL en supprimant le paramètre refresh
-            Nav.NavigateTo("/maintenance-actions", replace: true);
-        }
+        // Rafraîchissement automatique à chaque visite de la page
+        await LoadDeclarations();
     }
 
     private async Task LoadDeclarations()
@@ -145,17 +183,46 @@
         try
         {
             Loading = true;
+            Error = null;
+            Success = null;
             StateHasChanged();
             
-            var declarationsResult = await Api.Declarations_GetAllAsync();
-            declarations = declarationsResult?.ToList() ?? new();
+            Logger.LogInformation("Début du chargement des déclarations");
+            Logger.LogDebug("API Client disponible: {IsAvailable}", Api != null);
+            
+            // Test de connectivité API
+            try
+            {
+                var declarationsResult = await Api.Declarations_GetAllAsync();
+                declarations = declarationsResult?.ToList() ?? new();
+                Logger.LogInformation("{Count} déclarations chargées depuis l'API", declarations.Count);
+            }
+            catch (Exception apiEx)
+            {
+                Logger.LogError(apiEx, "Erreur API lors du chargement des déclarations");
+                throw new Exception($"Impossible de se connecter à l'API: {apiEx.Message}", apiEx);
+            }
             
             // Pré-calculer les statuts pour toutes les déclarations
             await CalculateAllStatuses();
+            
+            Logger.LogInformation("{ActiveCount} déclarations actives, {CompletedCount} terminées", activeDeclarations.Count, completedDeclarations.Count);
+            
+            if (activeDeclarations.Count == 0 && completedDeclarations.Count == 0)
+            {
+                Success = "Aucune déclaration trouvée dans la base de données.";
+            }
         }
         catch (Exception ex)
         {
             Error = $"Erreur lors du chargement des déclarations: {ex.Message}";
+            Logger.LogError(ex, "Erreur lors du chargement des déclarations");
+            
+            // En cas d'erreur, initialiser les listes vides
+            declarations = new();
+            activeDeclarations = new();
+            completedDeclarations = new();
+            declarationStatuses = new();
         }
         finally
         {
@@ -166,24 +233,37 @@
 
     private async Task CalculateAllStatuses()
     {
-        declarationStatuses.Clear();
-        activeDeclarations.Clear();
-        completedDeclarations.Clear();
-        
-        foreach (var declaration in declarations)
+        try
         {
-            var status = await GetDeclarationStatus(declaration);
-            declarationStatuses[declaration.Id] = status;
+            Logger.LogInformation("Début du calcul des statuts pour {Count} déclarations", declarations.Count);
             
-            // Séparer les déclarations selon leur statut
-            if (status == "2")
+            declarationStatuses.Clear();
+            activeDeclarations.Clear();
+            completedDeclarations.Clear();
+            
+            foreach (var declaration in declarations)
             {
-                completedDeclarations.Add(declaration);
+                Logger.LogDebug("Calcul du statut pour déclaration {DeclarationId}", declaration.Id);
+                var status = await GetDeclarationStatus(declaration);
+                declarationStatuses[declaration.Id] = status;
+                
+                // Séparer les déclarations selon leur statut
+                if (status == "2")
+                {
+                    completedDeclarations.Add(declaration);
+                }
+                else
+                {
+                    activeDeclarations.Add(declaration);
+                }
             }
-            else
-            {
-                activeDeclarations.Add(declaration);
-            }
+            
+            Logger.LogInformation("Calcul des statuts terminé - {ActiveCount} actives, {CompletedCount} terminées", activeDeclarations.Count, completedDeclarations.Count);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Erreur dans le calcul des statuts");
+            throw;
         }
     }
 
@@ -193,8 +273,94 @@
         return declarationStatuses.TryGetValue(declaration.Id, out var status) ? status : "0";
     }
 
+    private async Task RequestMaintenanceAccess(int declarationId)
+    {
+        try
+        {
+            // Log simple pour vérifier si la méthode est appelée
+            Console.WriteLine($"=== BOUTON ÉDITER CLIQUÉ - DeclarationId: {declarationId} ===");
+            Logger.LogInformation("=== DÉBUT RequestMaintenanceAccess ===");
+            Logger.LogInformation("Demande d'accès maintenance pour la déclaration {DeclarationId}", declarationId);
+            pendingDeclarationId = declarationId;
+            
+            Logger.LogInformation("DialogService est-il null ? {IsNull}", DialogService == null);
+            Logger.LogInformation("Tentative d'ouverture du modal...");
+            
+            var result = await DialogService.OpenAsync<MatriculeVerificationModal>("Vérification d'accès",
+                new Dictionary<string, object>() { { "RequiredRole", "maintenance" } },
+                new DialogOptions()
+                {
+                    Width = "400px",
+                    ShowClose = true
+                });
+            
+            Logger.LogInformation("Modal ouvert avec succès !");
+            
+            Logger.LogInformation("Modal fermé avec le résultat: {Result}", result != null ? "true" : "false");
+            
+            // Si la vérification a réussi, exécuter l'action
+            if (result != null)
+            {
+                Logger.LogInformation("Vérification maintenance réussie pour la déclaration {DeclarationId}", declarationId);
+                EditDeclaration(declarationId, "maintenance");
+            }
+            else
+            {
+                Logger.LogInformation("Vérification maintenance annulée pour la déclaration {DeclarationId}", declarationId);
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "=== ERREUR dans RequestMaintenanceAccess ===");
+            Logger.LogError(ex, "Erreur lors de l'ouverture du modal de vérification pour la déclaration {DeclarationId}", declarationId);
+            Logger.LogError(ex, "Type d'erreur: {ExceptionType}", ex.GetType().Name);
+            Logger.LogError(ex, "Message d'erreur: {ExceptionMessage}", ex.Message);
+            Logger.LogError(ex, "Stack trace: {StackTrace}", ex.StackTrace);
+            // En cas d'erreur, naviguer directement
+            EditDeclaration(declarationId, "maintenance");
+        }
+    }
+
+    private async Task RequestTraceabilityAccess(int declarationId)
+    {
+        try
+        {
+            Logger.LogInformation("Demande d'accès traçabilité pour la déclaration {DeclarationId}", declarationId);
+            pendingDeclarationId = declarationId;
+            
+            var result = await DialogService.OpenAsync<MatriculeVerificationModal>("Vérification d'accès",
+                new Dictionary<string, object>() { { "RequiredRole", "qualité" } },
+                new DialogOptions()
+                {
+                    Width = "400px",
+                    ShowClose = true
+                });
+            
+            Logger.LogInformation("Modal traçabilité fermé avec le résultat: {Result}", result != null ? "true" : "false");
+            
+            // Si la vérification a réussi, exécuter l'action
+            if (result != null)
+            {
+                Logger.LogInformation("Vérification traçabilité réussie pour la déclaration {DeclarationId}", declarationId);
+                EditDeclaration(declarationId, "traceability");
+            }
+            else
+            {
+                Logger.LogInformation("Vérification traçabilité annulée pour la déclaration {DeclarationId}", declarationId);
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Erreur lors de l'ouverture du modal de vérification traçabilité pour la déclaration {DeclarationId}", declarationId);
+            // En cas d'erreur, naviguer directement
+            EditDeclaration(declarationId, "traceability");
+        }
+    }
+
     private void EditDeclaration(int declarationId, string actionType)
     {
+        Logger.LogInformation("Navigation vers {ActionType} pour la déclaration {DeclarationId}", actionType, declarationId);
+        
         if (actionType == "maintenance")
         {
             // Navigation vers la page de création d'action de maintenance
@@ -235,7 +401,7 @@
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Erreur lors de la vérification du statut pour la déclaration {declaration.Id}: {ex.Message}");
+            Logger.LogError(ex, "Erreur lors de la vérification du statut pour la déclaration {DeclarationId}", declaration.Id);
             return "0"; // En cas d'erreur, considérer comme "Déclaration faite"
         }
     }
@@ -249,7 +415,7 @@
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Erreur lors de la vérification des actions de maintenance: {ex.Message}");
+            Logger.LogError(ex, "Erreur lors de la vérification des actions de maintenance pour la déclaration {DeclarationId}", declarationId);
             return false;
         }
     }
@@ -263,7 +429,7 @@
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Erreur lors de la vérification de la traçabilité: {ex.Message}");
+            Logger.LogError(ex, "Erreur lors de la vérification de la traçabilité pour la déclaration {DeclarationId}", declarationId);
             return false;
         }
     }

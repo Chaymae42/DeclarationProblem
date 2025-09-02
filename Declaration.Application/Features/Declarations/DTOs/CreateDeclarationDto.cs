@@ -19,6 +19,12 @@ public class CreateDeclarationDto
     public int LineId { get; set; }
     
     /// <summary>
+    /// ID de la station. Utilisez les IDs retournés par l'API /api/Stations
+    /// </summary>
+    /// <example>1</example>
+    public int StationId { get; set; }
+    
+    /// <summary>
     /// ID du problème rencontré. Utilisez les IDs retournés par l'API /api/Problems
     /// </summary>
     /// <example>1</example>

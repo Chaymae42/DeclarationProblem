@@ -1,7 +1,16 @@
 using Declaration.Web.ApiClient;
 using Declaration.Web.Components;
+using Serilog;
+
+// Configuration Serilog
+Log.Logger = new LoggerConfiguration()
+    .WriteTo.Seq("http://localhost:5341")
+    .CreateLogger();
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Utiliser Serilog comme logger principal
+builder.Host.UseSerilog();
 
 // Services Blazor Web App (.NET 8/9)
 builder.Services.AddRazorComponents()
@@ -72,4 +81,16 @@ app.MapStaticAssets();
 app.MapRazorComponents<App>()
    .AddInteractiveServerRenderMode();
 
-app.Run();
+try
+{
+    Log.Information("Démarrage de l'application Declaration.Web");
+    app.Run();
+}
+catch (Exception ex)
+{
+    Log.Fatal(ex, "L'application s'est arrêtée de manière inattendue");
+}
+finally
+{
+    Log.CloseAndFlush();
+}
