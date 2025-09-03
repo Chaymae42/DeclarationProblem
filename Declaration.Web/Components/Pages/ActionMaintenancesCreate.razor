@@ -60,13 +60,13 @@
 
                     <!-- N° TMP -->
                     <div class="col-md-6">
-                        <RadzenLabel Text="N° TMP" />
+                        <RadzenLabel Text="N° TMP *" />
                         <RadzenTextBox @bind-Value="Model.TmpNumber" 
                                       Name="TmpNumber"
-                                      Placeholder="Numéro TMP"
-                                      class="w-100 bg-light" 
-                                      ReadOnly="true" />
-                        <small class="text-muted">Récupéré automatiquement depuis la déclaration</small>
+                                      Placeholder="Entrez le numéro TMP"
+                                      class="w-100" />
+                        <RadzenRequiredValidator Component="TmpNumber" Text="Le numéro TMP est requis" />
+                        <small class="text-muted">Saisissez manuellement le numéro TMP</small>
                     </div>
 
                     <!-- Code TMP -->
@@ -94,9 +94,9 @@
                         <input type="hidden" @bind="TotalDowntimeDisplay" name="TotalDowntime" />
                     </div>
 
-                    <!-- Sonde changée -->
+                    <!-- Pin/Prob -->
                     <div class="col-md-6">
-                        <RadzenLabel Text="Sonde changée" />
+                        <RadzenLabel Text="Pin/Prob" />
                         <RadzenDropDown TValue="string" 
                                        @bind-Value="Model.ProbeChanged" 
                                        Data="@YesNoOptions"
