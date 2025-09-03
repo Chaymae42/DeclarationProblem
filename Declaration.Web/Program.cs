@@ -1,6 +1,7 @@
 using Declaration.Web.ApiClient;
 using Declaration.Web.Components;
 using Serilog;
+using Radzen;
 
 // Configuration Serilog
 Log.Logger = new LoggerConfiguration()
@@ -16,7 +17,7 @@ builder.Host.UseSerilog();
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
-// Services Radzen
+// Services Radzen - Configuration complète
 builder.Services.AddScoped<Radzen.DialogService>();
 builder.Services.AddScoped<Radzen.NotificationService>();
 builder.Services.AddScoped<Radzen.TooltipService>();
@@ -53,6 +54,8 @@ builder.Services.AddScoped<ApiClient>(sp =>
     var httpClient = httpClientFactory.CreateClient("Api");
     return new ApiClient(apiBase, httpClient);
 });
+
+builder.Services.AddRadzenComponents();
 
 var app = builder.Build();
 

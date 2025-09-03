@@ -2,8 +2,12 @@
 @using Radzen
 @using Radzen.Blazor
 @using Declaration.Web.ApiClient
+@using Microsoft.Extensions.Logging
+@using Declaration.Web.Components
 @inject ApiClient Api
 @inject NavigationManager Nav
+@inject ILogger<Administration> Logger
+@inject DialogService DialogService
 
 
 <PageTitle>Administration</PageTitle>
@@ -42,18 +46,25 @@
                         <div class="col-md-6">
                             <h6>Ajouter une Personne</h6>
                             <RadzenTemplateForm TItem="PersonForm" Data="@newPersonForm" Submit="@AddPerson">
+                                <RadzenLabel Text="Matricule *" />
+                                <RadzenTextBox @bind-Value="newPersonForm.Matricule" 
+                                             Name="Matricule" 
+                                             Placeholder="Entrez le matricule" 
+                                             class="w-100 mb-2" />
+                                <RadzenRequiredValidator Component="Matricule" Text="Le matricule est requis" />
+                                
+                                <RadzenLabel Text="Nom complet *" />
                                 <RadzenTextBox @bind-Value="newPersonForm.FullName" 
                                              Name="FullName" 
                                              Placeholder="Nom complet" 
                                              class="w-100 mb-2" />
                                 <RadzenRequiredValidator Component="FullName" Text="Le nom est requis" />
                                 
-                                <RadzenDropDown TValue="string" 
-                                               @bind-Value="newPersonForm.Role" 
-                                               Data="@roleOptions" 
-                                               Name="Role" 
-                                               Placeholder="Sélectionner un rôle" 
-                                               class="w-100 mb-2" />
+                                <RadzenLabel Text="Rôle *" />
+                                <RadzenTextBox @bind-Value="newPersonForm.Role" 
+                                             Name="Role" 
+                                             Placeholder="Entrez le rôle" 
+                                             class="w-100 mb-2" />
                                 <RadzenRequiredValidator Component="Role" Text="Le rôle est requis" />
                                 
                                 <RadzenButton Text="Ajouter" 
@@ -69,12 +80,7 @@
                                 <RadzenButton Text="Afficher la liste" 
                                              Icon="list" 
                                              ButtonStyle="ButtonStyle.Info" 
-                                             Click="@ShowPersonList" 
-                                             class="w-100" />
-                                <RadzenButton Text="Modifier une personne" 
-                                             Icon="edit" 
-                                             ButtonStyle="ButtonStyle.Primary" 
-                                             Click="@ShowEditModal" 
+                                             Click="@ShowPersonListModal" 
                                              class="w-100" />
                             </div>
                         </div>
@@ -222,65 +228,7 @@
         </div>
     </div>
 
-<!-- Liste des Personnes (affiché conditionnellement) -->
-@if (showPersonList)
-{
-    <div class="row mb-4">
-        <div class="col-12">
-            <div class="card shadow-sm">
-                <div class="card-header d-flex justify-content-between align-items-center">
-                    <h5><i class="bi bi-people-fill me-2"></i> Liste des Personnes (@persons.Count)</h5>
-                    <RadzenButton Text="Fermer" 
-                                 Icon="close" 
-                                 ButtonStyle="ButtonStyle.Light" 
-                                 Click="@ClosePersonList" />
-                </div>
-                <div class="card-body">
-                    <!-- Zone de recherche -->
-                    <div class="mb-3">
-                        <RadzenTextBox @bind-Value="personSearchText" 
-                                     Placeholder="Rechercher par nom ou rôle..." 
-                                     class="w-100" />
-                    </div>
-                    
-                    <!-- Liste des personnes avec RadzenDataGrid -->
-                    <RadzenDataGrid Data="@FilteredPersons" 
-                                   TItem="PersonDto" 
-                                   AllowPaging="true" 
-                                   AllowSorting="true" 
-                                   PageSize="10"
-                                   class="w-100">
-                        <Columns>
-                            <RadzenDataGridColumn Property="Id" Title="ID" Width="80px" />
-                            <RadzenDataGridColumn Property="FullName" Title="Nom Complet" Width="200px" />
-                            <RadzenDataGridColumn Property="Role" Title="Rôle" Width="150px" />
-                            <RadzenDataGridColumn Title="Statut" Width="100px">
-                                <Template Context="person">
-                                    <RadzenBadge Text="Actif" 
-                                                BadgeStyle="BadgeStyle.Success" />
-                                </Template>
-                            </RadzenDataGridColumn>
-                            <RadzenDataGridColumn Title="Actions" Width="150px" TextAlign="TextAlign.Center">
-                                <Template Context="person">
-                                    <RadzenButton Icon="edit" 
-                                                Text="Modifier" 
-                                                ButtonStyle="ButtonStyle.Primary" 
-                                                Size="ButtonSize.Small"
-                                                Click="@(() => EditPerson(person))" />
-                                    <RadzenButton Icon="close" 
-                                                Text="Désactiver" 
-                                                ButtonStyle="ButtonStyle.Danger" 
-                                                Size="ButtonSize.Small"
-                                                Click="@(() => TogglePersonStatus(person))" />
-                                </Template>
-                            </RadzenDataGridColumn>
-                        </Columns>
-                    </RadzenDataGrid>
-                </div>
-            </div>
-        </div>
-    </div>
-}
+
 
 <!-- Modal de modification des Personnes -->
 @if (showEditPersonModal)
@@ -321,11 +269,10 @@
                             
                             <div class="mb-3">
                                 <RadzenLabel Text="Rôle *" />
-                                <RadzenDropDown TValue="string" 
-                                               @bind-Value="editPersonForm.Role" 
-                                               Data="@roleOptions" 
-                                               Name="Role" 
-                                               class="w-100" />
+                                <RadzenTextBox @bind-Value="editPersonForm.Role" 
+                                             Name="Role" 
+                                             Placeholder="Entrez le rôle" 
+                                             class="w-100" />
                                 <RadzenRequiredValidator Component="Role" Text="Le rôle est requis" />
                             </div>
                             
@@ -720,11 +667,9 @@
     private EditProblemForm editProblemForm = new();
     private EditDefectTypeForm editDefectTypeForm = new();
 
-    // Options
-    private List<string> roleOptions = new() { "Qualité", "Technicien", "Ingénieur électrique", "Chef de ligne", "Opérateur" };
+    // Options (plus utilisées pour les rôles - maintenant champ texte libre)
 
     // Variables pour afficher/masquer les listes
-    private bool showPersonList = false;
     private bool showLineList = false;
     private bool showProblemList = false;
     private bool showDefectTypeList = false;
@@ -732,25 +677,11 @@
     private bool showEditLineModal = false;
     private bool showEditProblemModal = false;
     private bool showEditDefectTypeModal = false;
-    private string personSearchText = string.Empty;
     private string lineSearchText = string.Empty;
     private string problemSearchText = string.Empty;
     private string defectTypeSearchText = string.Empty;
 
     // Propriétés filtrées pour la recherche
-    private List<PersonDto> FilteredPersons
-    {
-        get
-        {
-            if (string.IsNullOrWhiteSpace(personSearchText))
-                return persons;
-
-            return persons.Where(p => 
-                p.FullName.Contains(personSearchText, StringComparison.OrdinalIgnoreCase) ||
-                p.Role.Contains(personSearchText, StringComparison.OrdinalIgnoreCase)
-            ).ToList();
-        }
-    }
 
     private List<LineDto> FilteredLines
     {
@@ -811,7 +742,8 @@
             Loading = true;
             StateHasChanged();
 
-            Console.WriteLine("DEBUG: Début du chargement des données...");
+            Logger.LogInformation("=== DÉBUT LoadAllData ===");
+            Logger.LogInformation("Api est-il null? {IsNull}", Api == null);
 
             // Charger toutes les données en parallèle
             var personsTask = Api.Persons_GetAllAsync();
@@ -819,48 +751,57 @@
             var problemsTask = Api.Problems_GetAllAsync();
             var defectTypesTask = Api.DefectTypes_GetAllAsync();
 
+            Logger.LogInformation("Tâches créées, attente des résultats...");
             await Task.WhenAll(personsTask, linesTask, problemsTask, defectTypesTask);
+            Logger.LogInformation("Toutes les tâches terminées");
 
             persons = (await personsTask).ToList();
             lines = (await linesTask).ToList();
             problems = (await problemsTask).ToList();
             defectTypes = (await defectTypesTask).ToList();
 
-            Console.WriteLine($"DEBUG: Chargement terminé - {persons.Count} personnes, {lines.Count} lignes, {problems.Count} problèmes, {defectTypes.Count} types de défauts");
+            Logger.LogInformation("Données chargées - Personnes: {PersonsCount}, Lignes: {LinesCount}, Problèmes: {ProblemsCount}, Types: {DefectTypesCount}", 
+                persons.Count, lines.Count, problems.Count, defectTypes.Count);
         }
         catch (Exception ex)
         {
+            Logger.LogError(ex, "ERREUR dans LoadAllData: {Message}", ex.Message);
             Error = $"Erreur lors du chargement des données: {ex.Message}";
-            Console.WriteLine($"DEBUG: Erreur de chargement: {ex.Message}");
         }
         finally
         {
             Loading = false;
             StateHasChanged();
+            Logger.LogInformation("=== FIN LoadAllData ===");
         }
     }
 
     // === GESTION DE L'AFFICHAGE DE LA LISTE ===
-    private void ShowPersonList()
+
+    private async Task ShowPersonListModal()
     {
-        Console.WriteLine($"DEBUG: Affichage de la liste - {persons.Count} personnes disponibles");
-        showPersonList = true;
-        personSearchText = string.Empty;
-        StateHasChanged();
+        try
+        {
+            Logger.LogInformation("=== DÉBUT ShowPersonListModal ===");
+            Logger.LogInformation("DialogService est-il null? {IsNull}", DialogService == null);
+            
+            // Utiliser DialogService pour ouvrir le modal
+            await DialogService.OpenAsync<PersonListModal>("Liste des Personnes",
+                new Dictionary<string, object>(),
+                new DialogOptions() { Width = "90vw", Height = "80vh", Resizable = true, Draggable = true });
+            
+            Logger.LogInformation("=== FIN ShowPersonListModal ===");
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "ERREUR dans ShowPersonListModal: {Message}", ex.Message);
+            Error = $"Erreur lors de l'ouverture de la liste: {ex.Message}";
+        }
     }
 
-    private void ClosePersonList()
-    {
-        showPersonList = false;
-        StateHasChanged();
-    }
 
-    private void ShowEditModal()
-    {
-        showPersonList = true;
-        personSearchText = string.Empty;
-        StateHasChanged();
-    }
+
+
 
     private void CloseEditPersonModal()
     {
@@ -935,7 +876,6 @@
             await Api.Persons_UpdateAsync(personToUpdate.Id, personToUpdate);
             Success = "Personne mise à jour avec succès !";
             showEditPersonModal = false;
-            showPersonList = true; // Rouvrir la liste pour montrer les modifications
             await LoadAllData();
         }
         catch (Exception ex)
@@ -1098,14 +1038,30 @@
     {
         try
         {
+            // Convertir le matricule string en int
+            if (!int.TryParse(form.Matricule, out int matriculeId))
+            {
+                Error = "Le matricule doit être un nombre valide.";
+                return;
+            }
+
             var dto = new CreatePersonDto
             {
-                Id = 0, // L'ID sera généré automatiquement
+                Id = matriculeId, // Utiliser le matricule fourni
                 FullName = form.FullName,
                 Role = form.Role
             };
-            await Api.Persons_CreateAsync(dto);
-            Success = "Personne ajoutée avec succès !";
+            
+            // L'API retourne 201 avec l'ID, ce qui est normal
+            var result = await Api.Persons_CreateAsync(dto);
+            Success = $"Personne ajoutée avec succès ! Matricule: {form.Matricule}";
+            newPersonForm = new(); // Réinitialiser le formulaire
+            await LoadAllData();
+        }
+        catch (ApiException apiEx) when (apiEx.StatusCode == 201)
+        {
+            // Code 201 est normal pour une création réussie
+            Success = $"Personne ajoutée avec succès ! Matricule: {form.Matricule}";
             newPersonForm = new(); // Réinitialiser le formulaire
             await LoadAllData();
         }
@@ -1134,8 +1090,7 @@
 
     private void EditPerson(PersonDto person)
     {
-        // Fermer la liste et ouvrir le modal d'édition
-        showPersonList = false;
+        // Ouvrir le modal d'édition
         showEditPersonModal = true;
         
         // Pré-remplir le formulaire avec les données de la personne
@@ -1321,6 +1276,7 @@
     // === MODÈLES DE FORMULAIRES ===
     public class PersonForm
     {
+        public string Matricule { get; set; } = string.Empty;
         public string FullName { get; set; } = string.Empty;
         public string Role { get; set; } = string.Empty;
     }
@@ -1343,6 +1299,7 @@
     public class EditPersonForm
     {
         public int SelectedPersonId { get; set; }
+        public string Matricule { get; set; } = string.Empty;
         public string FullName { get; set; } = string.Empty;
         public string Role { get; set; } = string.Empty;
     }

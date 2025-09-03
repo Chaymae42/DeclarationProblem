@@ -3,10 +3,13 @@
 @using Radzen.Blazor
 @using Declaration.Web.ApiClient
 @using Declaration.Web.Components
+@using Microsoft.Extensions.Logging
 @inject ApiClient Api
 @inject NavigationManager Nav
 @inject DialogService DialogService
 @inject ILogger<MaintenanceActions> Logger
+@inject IJSRuntime JSRuntime
+
 
 <PageTitle>Actions de Maintenance</PageTitle>
 
@@ -83,7 +86,7 @@
                     <Columns>
                         <RadzenDataGridColumn Property="LineName" Title="Ligne" Width="200px" />
                         
-                        <RadzenDataGridColumn Property="StationName" Title="Station" Width="200px" />
+                        @* <RadzenDataGridColumn Property="StationName" Title="Station" Width="200px" /> *@
                         
                         <RadzenDataGridColumn Property="ProblemName" Title="Problème" Width="250px" />
                         
@@ -145,8 +148,7 @@
     private List<DeclarationDto> completedDeclarations = new(); // Déclarations terminées (statut 2)
     private Dictionary<int, string> declarationStatuses = new(); // Cache des statuts
     
-    // Variables pour la vérification de matricule
-    private int pendingDeclarationId = 0;
+
 
 
     protected override async Task OnInitializedAsync()
@@ -277,47 +279,38 @@
     {
         try
         {
-            // Log simple pour vérifier si la méthode est appelée
-            Console.WriteLine($"=== BOUTON ÉDITER CLIQUÉ - DeclarationId: {declarationId} ===");
-            Logger.LogInformation("=== DÉBUT RequestMaintenanceAccess ===");
-            Logger.LogInformation("Demande d'accès maintenance pour la déclaration {DeclarationId}", declarationId);
-            pendingDeclarationId = declarationId;
+            Logger.LogInformation("=== BOUTON ÉDITER CLIQUÉ - DeclarationId: {DeclarationId} ===", declarationId);
             
-            Logger.LogInformation("DialogService est-il null ? {IsNull}", DialogService == null);
-            Logger.LogInformation("Tentative d'ouverture du modal...");
+            // ---- LOGIN COMMENTÉ POUR TEST ----
+            /*
+            Logger.LogInformation("DialogService null? {IsNull}", DialogService == null);
             
-            var result = await DialogService.OpenAsync<MatriculeVerificationModal>("Vérification d'accès",
+            // AJOUTEZ CE LOG AVANT L'OUVERTURE
+            Logger.LogInformation("AVANT ouverture modal...");
+            
+            var result = await DialogService.OpenAsync<MatriculeVerificationModal>(
+                "Vérification d'accès",
                 new Dictionary<string, object>() { { "RequiredRole", "maintenance" } },
-                new DialogOptions()
-                {
-                    Width = "400px",
-                    ShowClose = true
-                });
+                new DialogOptions() { Width = "400px", ShowClose = true });
             
-            Logger.LogInformation("Modal ouvert avec succès !");
+            // AJOUTEZ CE LOG APRÈS L'OUVERTURE
+            Logger.LogInformation("APRÈS modal - Résultat: {Result}",(object) result);
             
-            Logger.LogInformation("Modal fermé avec le résultat: {Result}", result != null ? "true" : "false");
-            
-            // Si la vérification a réussi, exécuter l'action
-            if (result != null)
+            if (result as bool? == true)
             {
-                Logger.LogInformation("Vérification maintenance réussie pour la déclaration {DeclarationId}", declarationId);
-                EditDeclaration(declarationId, "maintenance");
+                Logger.LogInformation("Navigation vers actionmaintenances/create pour déclaration {DeclarationId}", declarationId);
+                Nav.NavigateTo($"/actionmaintenances/create?declarationId={declarationId}");
             }
-            else
-            {
-                Logger.LogInformation("Vérification maintenance annulée pour la déclaration {DeclarationId}", declarationId);
-            }
+            */
+            
+            // ---- NAVIGATION DIRECTE POUR TEST ----
+            Logger.LogInformation("NAVIGATION DIRECTE vers actionmaintenances/create pour déclaration {DeclarationId}", declarationId);
+            Nav.NavigateTo($"/actionmaintenances/create?declarationId={declarationId}");
         }
         catch (Exception ex)
         {
-            Logger.LogError(ex, "=== ERREUR dans RequestMaintenanceAccess ===");
-            Logger.LogError(ex, "Erreur lors de l'ouverture du modal de vérification pour la déclaration {DeclarationId}", declarationId);
-            Logger.LogError(ex, "Type d'erreur: {ExceptionType}", ex.GetType().Name);
-            Logger.LogError(ex, "Message d'erreur: {ExceptionMessage}", ex.Message);
-            Logger.LogError(ex, "Stack trace: {StackTrace}", ex.StackTrace);
-            // En cas d'erreur, naviguer directement
-            EditDeclaration(declarationId, "maintenance");
+            Logger.LogError(ex, "ERREUR MODAL: {Message}", ex.Message);
+            Logger.LogError(ex, "STACK TRACE: {StackTrace}", ex.StackTrace);
         }
     }
 
@@ -325,53 +318,42 @@
     {
         try
         {
-            Logger.LogInformation("Demande d'accès traçabilité pour la déclaration {DeclarationId}", declarationId);
-            pendingDeclarationId = declarationId;
+            Logger.LogInformation("=== BOUTON ÉDITER CLIQUÉ - DeclarationId: {DeclarationId} ===", declarationId);
             
-            var result = await DialogService.OpenAsync<MatriculeVerificationModal>("Vérification d'accès",
+            // ---- LOGIN COMMENTÉ POUR TEST ----
+            /*
+            Logger.LogInformation("DialogService null? {IsNull}", DialogService == null);
+            
+            // AJOUTEZ CE LOG AVANT L'OUVERTURE
+            Logger.LogInformation("AVANT ouverture modal traçabilité...");
+            
+            var result = await DialogService.OpenAsync<MatriculeVerificationModal>(
+                "Vérification d'accès",
                 new Dictionary<string, object>() { { "RequiredRole", "qualité" } },
-                new DialogOptions()
-                {
-                    Width = "400px",
-                    ShowClose = true
-                });
+                new DialogOptions() { Width = "400px", ShowClose = true });
             
-            Logger.LogInformation("Modal traçabilité fermé avec le résultat: {Result}", result != null ? "true" : "false");
+            // AJOUTEZ CE LOG APRÈS L'OUVERTURE
+            Logger.LogInformation("APRÈS modal traçabilité - Résultat: {Result}",(object) result);
             
-            // Si la vérification a réussi, exécuter l'action
-            if (result != null)
+            if (result as bool? == true)
             {
-                Logger.LogInformation("Vérification traçabilité réussie pour la déclaration {DeclarationId}", declarationId);
-                EditDeclaration(declarationId, "traceability");
+                Logger.LogInformation("Navigation vers traceability/create pour déclaration {DeclarationId}", declarationId);
+                Nav.NavigateTo($"/traceability/create?declarationId={declarationId}");
             }
-            else
-            {
-                Logger.LogInformation("Vérification traçabilité annulée pour la déclaration {DeclarationId}", declarationId);
-            }
+            */
+            
+            // ---- NAVIGATION DIRECTE POUR TEST ----
+            Logger.LogInformation("NAVIGATION DIRECTE vers traceability/create pour déclaration {DeclarationId}", declarationId);
+            Nav.NavigateTo($"/traceability/create?declarationId={declarationId}");
         }
         catch (Exception ex)
         {
-            Logger.LogError(ex, "Erreur lors de l'ouverture du modal de vérification traçabilité pour la déclaration {DeclarationId}", declarationId);
-            // En cas d'erreur, naviguer directement
-            EditDeclaration(declarationId, "traceability");
+            Logger.LogError(ex, "ERREUR MODAL TRACABILITÉ: {Message}", ex.Message);
+            Logger.LogError(ex, "STACK TRACE: {StackTrace}", ex.StackTrace);
         }
     }
 
-    private void EditDeclaration(int declarationId, string actionType)
-    {
-        Logger.LogInformation("Navigation vers {ActionType} pour la déclaration {DeclarationId}", actionType, declarationId);
-        
-        if (actionType == "maintenance")
-        {
-            // Navigation vers la page de création d'action de maintenance
-            Nav.NavigateTo($"/actionmaintenances/create?declarationId={declarationId}");
-        }
-        else if (actionType == "traceability")
-        {
-            // Navigation vers la page de création de traceability
-            Nav.NavigateTo($"/traceability/create?declarationId={declarationId}");
-        }
-    }
+
 
     private async Task<string> GetDeclarationStatus(DeclarationDto declaration)
     {

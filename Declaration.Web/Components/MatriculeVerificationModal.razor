@@ -2,6 +2,7 @@
 @using Radzen
 @using Radzen.Blazor
 @using Declaration.Web.ApiClient
+@using Microsoft.Extensions.Logging
 @inject ApiClient Api
 @inject IJSRuntime JSRuntime
 @inject DialogService DialogService
@@ -136,9 +137,14 @@
 
     protected override void OnInitialized()
     {
+        Logger.LogInformation("=== INITIALISATION MatriculeVerificationModal ===");
         Logger.LogInformation("Initialisation du modal de vérification de matricule - Rôle requis: {RequiredRole}", RequiredRole);
+        Logger.LogInformation("DialogService est-il null ? {IsNull}", DialogService == null);
+        Logger.LogInformation("Api est-il null ? {IsNull}", Api == null);
+        Logger.LogInformation("IJSRuntime est-il null ? {IsNull}", JSRuntime == null);
         // Initialiser le modèle à chaque ouverture du dialogue
         verificationModel = new();
         Error = null;
+        Logger.LogInformation("=== FIN INITIALISATION MatriculeVerificationModal ===");
     }
 }
