@@ -111,7 +111,7 @@
                                         Problème actif
                                     </h6>
                                     <p class="mb-1"><strong>Type:</strong> @lineStatus.ActiveDeclaration.ProblemName</p>
-                                    @* <p class="mb-1"><strong>Station:</strong> @(lineStatus.ActiveDeclaration.StationName ?? "N/A")</p> *@
+                                    <p class="mb-1"><strong>Station:</strong> @GetStationName(lineStatus.ActiveDeclaration.StationId)</p>
                                     <p class="mb-1"><strong>Déclaré le:</strong> @lineStatus.ActiveDeclaration.DeclarationDate.ToString("dd/MM/yyyy HH:mm")</p>
                                     <p class="mb-0"><strong>N° TMP:</strong> @(lineStatus.ActiveDeclaration.TmpNumber ?? "N/A")</p>
                                 </div>
@@ -139,34 +139,28 @@
     }
 </div>
 
-        <!-- Résumé global -->
+                <!-- Résumé global -->
         <div class="card shadow-sm mt-4">
             <div class="card-header">
-                <h6><i class="bi bi-graph-up me-2"></i> Résumé Global</h6>
+                <h6><i class="bi bi-graph-up me-2"></i> Résumé Global - Déclarations en Cours</h6>
             </div>
             <div class="card-body">
                 <div class="row text-center">
-                    <div class="col-md-3">
+                    <div class="col-md-4">
                         <div class="border-end">
                             <h4 class="text-danger">@LineStatuses.Count(l => l.Status == "0")</h4>
                             <p class="text-muted">Déclarations faites</p>
                         </div>
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-md-4">
                         <div class="border-end">
                             <h4 class="text-warning">@LineStatuses.Count(l => l.Status == "1")</h4>
                             <p class="text-muted">En maintenance</p>
                         </div>
                 </div>
-                    <div class="col-md-3">
-                        <div class="border-end">
-                            <h4 class="text-success">@LineStatuses.Count(l => l.Status == "2")</h4>
-                            <p class="text-muted">Problèmes corrigés</p>
-                    </div>
-                </div>
-                    <div class="col-md-3">
-                        <h4 class="text-info">@LineStatuses.Count</h4>
-                        <p class="text-muted">Total lignes</p>
+                    <div class="col-md-4">
+                        <h4 class="text-info">@LineStatuses.Count(l => l.Status != "2")</h4>
+                        <p class="text-muted">Total en cours</p>
                 </div>
             </div>
         </div>
@@ -187,12 +181,11 @@
     private string? StatusFilter;
     private string LineFilter = string.Empty;
     
-    // Options de statut
+    // Options de statut (seulement les déclarations en cours)
     private List<StatusOption> StatusOptions = new()
     {
         new StatusOption { Value = "0", Text = "🔴 Déclaration faite" },
-        new StatusOption { Value = "1", Text = "🟡 En maintenance" },
-        new StatusOption { Value = "2", Text = "🟢 Problème corrigé" }
+        new StatusOption { Value = "1", Text = "🟡 En maintenance" }
     };
 
     protected override async Task OnInitializedAsync()
@@ -213,10 +206,8 @@
             Loading = true;
             StateHasChanged();
             
-            // Charger les lignes
+            // Charger les lignes et déclarations
             var lines = await Api.Lines_GetAllAsync();
-            
-            // Charger les déclarations actives
             var declarations = await Api.Declarations_GetAllAsync();
             
             // Créer le statut de chaque ligne
@@ -285,9 +276,18 @@
         return declarations.FirstOrDefault(d => d.LineId == lineId && !d.IsDisabled && (d.Status == 0 || d.Status == 1));
     }
 
+    private string GetStationName(int stationId)
+    {
+        return $"Station {stationId}";
+    }
+
+
     private void ApplyFilters()
     {
         var query = LineStatuses.AsQueryable();
+        
+        // Filtrer automatiquement les déclarations résolues (statut "2")
+        query = query.Where(l => l.Status != "2");
         
         if (!string.IsNullOrWhiteSpace(ClientFilter))
         {
