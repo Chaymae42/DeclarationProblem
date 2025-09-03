@@ -1,7 +1,35 @@
 ﻿@page "/"
+@inject NavigationManager Nav
 
-<PageTitle>Home</PageTitle>
+<PageTitle>Accueil</PageTitle>
 
-<h1>Hello, world!</h1>
+<div class="container-fluid">
+    <div class="row justify-content-center">
+        <div class="col-md-8 text-center">
+            <div class="card shadow">
+                <div class="card-body p-5">
+                    <h1 class="display-4 mb-4">
+                        <i class="bi bi-gear-fill text-primary"></i>
+                        Système de Déclaration
+                    </h1>
+                    <p class="lead mb-4">
+                        Bienvenue dans le système de gestion des déclarations et de maintenance
+                    </p>
+                    <div class="d-grid gap-2 d-md-block">
+                        <button class="btn btn-primary btn-lg" @onclick="GoToLogin">
+                            <i class="bi bi-person-circle me-2"></i>
+                            Se connecter
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
 
-Welcome to your new app.
+@code {
+    private void GoToLogin()
+    {
+        Nav.NavigateTo("/login");
+    }
+}

@@ -7,9 +7,18 @@ using Declaration.Domain.Entities;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System.Text.Json;
+using Serilog;
 
+// Configuration Serilog
+Log.Logger = new LoggerConfiguration()
+    .WriteTo.Seq("http://localhost:5341")
+    .WriteTo.Console()
+    .CreateLogger();
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Utiliser Serilog comme logger principal
+builder.Host.UseSerilog();
 
 // Services de base
 builder.Services.AddControllers()
@@ -110,12 +119,22 @@ using (var scope = app.Services.CreateScope())
             };
             context.Problems.AddRange(problems);
             
+            // Ajouter des stations de test
+            var stations = new List<Station>
+            {
+                new Station { Name = "Station 1 - Production", IsDisabled = false },
+                new Station { Name = "Station 2 - Assemblage", IsDisabled = false },
+                new Station { Name = "Station 3 - Test", IsDisabled = false }
+            };
+            context.Stations.AddRange(stations);
+            
             // Sauvegarder toutes les données
             await context.SaveChangesAsync();
             Console.WriteLine("✅ SEEDER: Données de test ajoutées avec succès !");
             Console.WriteLine($"   - {persons.Count} personnes créées (IDs: {string.Join(", ", persons.Select(p => p.Id))})");
             Console.WriteLine($"   - {lines.Count} lignes créées (IDs: {string.Join(", ", lines.Select(l => l.Id))})");
             Console.WriteLine($"   - {problems.Count} problèmes créés (IDs: {string.Join(", ", problems.Select(p => p.Id))})");
+            Console.WriteLine($"   - {stations.Count} stations créées (IDs: {string.Join(", ", stations.Select(s => s.Id))})");
         }
         else
         {
@@ -128,4 +147,16 @@ using (var scope = app.Services.CreateScope())
     }
 }
 
-app.Run();
+try
+{
+    Log.Information("Démarrage de l'API Declaration.API");
+    app.Run();
+}
+catch (Exception ex)
+{
+    Log.Fatal(ex, "L'API s'est arrêtée de manière inattendue");
+}
+finally
+{
+    Log.CloseAndFlush();
+}

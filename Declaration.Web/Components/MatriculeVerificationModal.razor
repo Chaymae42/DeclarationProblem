@@ -1,0 +1,150 @@
+@namespace Declaration.Web.Components
+@using Radzen
+@using Radzen.Blazor
+@using Declaration.Web.ApiClient
+@using Microsoft.Extensions.Logging
+@inject ApiClient Api
+@inject IJSRuntime JSRuntime
+@inject DialogService DialogService
+@inject ILogger<MatriculeVerificationModal> Logger
+
+
+<div class="p-4">
+    <div class="text-center mb-4">
+        <i class="bi bi-shield-lock text-warning" style="font-size: 2rem;"></i>
+        <h5 class="mt-2">Vérification d'accès</h5>
+        <p class="text-muted">Entrez votre matricule pour continuer</p>
+    </div>
+
+    <RadzenTemplateForm TItem="VerificationModel" Data="@verificationModel" Submit="@HandleVerification">
+        <div class="mb-3">
+            <RadzenLabel Text="Matricule *" />
+            <RadzenTextBox @bind-Value="verificationModel.Matricule" 
+                         Name="Matricule"
+                         Placeholder="Entrez votre matricule"
+                         class="w-100"
+                         autocomplete="off"
+                         spellcheck="false" />
+            <RadzenRequiredValidator Component="Matricule" Text="Le matricule est requis" />
+        </div>
+
+        @if (!string.IsNullOrEmpty(Error))
+        {
+            <div class="alert alert-danger">
+                <i class="bi bi-exclamation-triangle me-2"></i>@Error
+            </div>
+        }
+
+        <div class="d-flex justify-content-end gap-2">
+            <RadzenButton Text="Annuler" 
+                        ButtonStyle="ButtonStyle.Secondary"
+                        Click="@CancelModal" />
+            <RadzenButton ButtonType="ButtonType.Submit" 
+                        Text="Vérifier" 
+                        Icon="check"
+                        ButtonStyle="ButtonStyle.Primary" />
+        </div>
+    </RadzenTemplateForm>
+</div>
+
+@code {
+    [Parameter] public string RequiredRole { get; set; } = string.Empty;
+    [Parameter] public EventCallback OnSuccess { get; set; }
+
+    private VerificationModel verificationModel = new();
+    private string? Error;
+    public class VerificationModel
+    {
+        public string Matricule { get; set; } = string.Empty;
+    }
+
+    private void CancelModal()
+    {
+        Logger.LogInformation("Annulation de la vérification de matricule");
+        // Fermer le dialogue sans résultat
+        DialogService.Close(false);
+    }
+
+    private async Task HandleVerification()
+    {
+        try
+        {
+            Logger.LogInformation("Tentative de vérification de matricule: {Matricule} pour le rôle: {RequiredRole}", verificationModel.Matricule, RequiredRole);
+            Error = null;
+            
+            if (string.IsNullOrWhiteSpace(verificationModel.Matricule))
+            {
+                Error = "Veuillez entrer votre matricule";
+                Logger.LogWarning("Matricule vide fourni");
+                return;
+            }
+
+            // Rechercher la personne par matricule (PersonId)
+            var persons = await Api.Persons_GetAllAsync();
+            var person = persons?.FirstOrDefault(p => 
+                p.Id.ToString() == verificationModel.Matricule);
+
+            if (person == null)
+            {
+                Error = "Matricule introuvable";
+                Logger.LogWarning("Matricule introuvable: {Matricule}", verificationModel.Matricule);
+                return;
+            }
+
+            Logger.LogInformation("Personne trouvée: {PersonName} avec le rôle: {PersonRole}", person.FullName, person.Role);
+
+            // Vérifier le rôle
+            if (!HasRequiredRole(person.Role, RequiredRole))
+            {
+                Error = $"Accès refusé. Rôle requis: {RequiredRole}";
+                Logger.LogWarning("Accès refusé pour le matricule: {Matricule} - Rôle: {PersonRole}, Rôle requis: {RequiredRole}", verificationModel.Matricule, person.Role, RequiredRole);
+                return;
+            }
+
+            Logger.LogInformation("Vérification réussie pour le matricule: {Matricule}", verificationModel.Matricule);
+            // Succès - fermer le dialogue et retourner un résultat
+            DialogService.Close(true);
+        }
+        catch (Exception ex)
+        {
+            Error = $"Erreur de vérification: {ex.Message}";
+            Logger.LogError(ex, "Erreur lors de la vérification du matricule: {Matricule}", verificationModel.Matricule);
+        }
+    }
+
+    private bool HasRequiredRole(string userRole, string requiredRole)
+    {
+        if (string.IsNullOrEmpty(requiredRole)) return true;
+
+        var userRoleLower = userRole?.ToLower() ?? "";
+        var requiredRoleLower = requiredRole.ToLower();
+
+        return requiredRoleLower switch
+        {
+            "maintenance" => userRoleLower.Contains("maintenance") || userRoleLower.Contains("technicien"),
+            "qualité" or "qualite" => userRoleLower.Contains("qualité") || userRoleLower.Contains("qualite") || 
+                                     userRoleLower.Contains("ingénieur") || userRoleLower.Contains("ingenieur"),
+            "admin" or "administrateur" => userRoleLower.Contains("admin") || userRoleLower.Contains("administrateur"),
+            _ => userRoleLower.Contains(requiredRoleLower)
+        };
+    }
+
+    public void Reset()
+    {
+        verificationModel = new();
+        Error = null;
+    }
+
+    protected override void OnInitialized()
+    {
+        Logger.LogInformation("=== INITIALISATION MatriculeVerificationModal ===");
+        Logger.LogInformation("Initialisation du modal de vérification de matricule - Rôle requis: {RequiredRole}", RequiredRole);
+        Logger.LogInformation("DialogService est-il null ? {IsNull}", DialogService == null);
+        Logger.LogInformation("Api est-il null ? {IsNull}", Api == null);
+        Logger.LogInformation("IJSRuntime est-il null ? {IsNull}", JSRuntime == null);
+        // Initialiser le modèle à chaque ouverture du dialogue
+        verificationModel = new();
+        Error = null;
+        Logger.LogInformation("=== FIN INITIALISATION MatriculeVerificationModal ===");
+    }
+}

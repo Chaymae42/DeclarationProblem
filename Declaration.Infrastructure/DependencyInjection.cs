@@ -1,4 +1,6 @@
 ﻿using Declaration.Domain.Interfaces; // Pour les interfaces
+using Declaration.Application.Common.Interfaces; // Pour IStationRepository
+
 using Declaration.Infrastructure.Persistence; // Pour ApplicationDbContext
 using Declaration.Infrastructure.Persistence.Repositories; // Pour les classes de repo
 using Declaration.Infrastructure.Repositories;
@@ -27,6 +29,8 @@ namespace Declaration.Infrastructure
             services.AddScoped<ILineRepository, LineRepository>();
             services.AddScoped<IMaintenanceActionRepository, MaintenanceActionRepository>();
             services.AddScoped<IProblemRepository, ProblemRepository>();
+            services.AddScoped<IStationRepository, StationRepository>();
+
             services.AddScoped<Application.Interfaces.INotificationPublisher, Messaging.RabbitMqPublisher>();
 
 

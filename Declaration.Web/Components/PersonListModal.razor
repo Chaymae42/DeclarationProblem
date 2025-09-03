@@ -1,0 +1,127 @@
+@using Radzen
+@using Radzen.Blazor
+@using Declaration.Web.ApiClient
+@using Microsoft.Extensions.Logging
+@inject ApiClient Api
+@inject ILogger<PersonListModal> Logger
+
+<div class="p-4" style="min-width: 80vw; min-height: 60vh; max-width: 90vw; max-height: 80vh; overflow: auto;">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h4><i class="bi bi-people-fill me-2"></i> Liste des Personnes (@persons.Count)</h4>
+    </div>
+    
+    <!-- Zone de recherche -->
+    <div class="mb-3">
+        <RadzenTextBox @bind-Value="personSearchText" 
+                     Placeholder="Rechercher par matricule, nom ou rôle..." 
+                     class="w-100" />
+    </div>
+    
+    <!-- Liste des personnes avec RadzenDataGrid -->
+    <RadzenDataGrid Data="@FilteredPersons" 
+                   TItem="PersonDto" 
+                   AllowPaging="true" 
+                   AllowSorting="true" 
+                   PageSize="10"
+                   class="w-100">
+        <Columns>
+            <RadzenDataGridColumn Property="Id" Title="Matricule" Width="100px" />
+            <RadzenDataGridColumn Property="FullName" Title="Nom Complet" Width="200px" />
+            <RadzenDataGridColumn Property="Role" Title="Rôle" Width="150px" />
+            <RadzenDataGridColumn Title="Statut" Width="100px">
+                <Template Context="person">
+                    <RadzenBadge Text="Actif" 
+                                BadgeStyle="BadgeStyle.Success" />
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn Title="Éditer" Width="100px" TextAlign="TextAlign.Center">
+                <Template Context="person">
+                    <RadzenButton Icon="edit" 
+                                Text="Éditer" 
+                                ButtonStyle="ButtonStyle.Primary" 
+                                Size="ButtonSize.Small"
+                                Click="@(() => EditPerson(person))" />
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn Title="Désactiver" Width="120px" TextAlign="TextAlign.Center">
+                <Template Context="person">
+                    <RadzenButton Icon="close" 
+                                Text="Désactiver" 
+                                ButtonStyle="ButtonStyle.Danger" 
+                                Size="ButtonSize.Small"
+                                Click="@(() => TogglePersonStatus(person))" />
+                </Template>
+            </RadzenDataGridColumn>
+        </Columns>
+    </RadzenDataGrid>
+</div>
+
+@code {
+    private List<PersonDto> persons = new();
+    private string personSearchText = string.Empty;
+
+    // Propriété filtrée pour la recherche
+    private List<PersonDto> FilteredPersons
+    {
+        get
+        {
+            Logger.LogInformation("FilteredPersons appelé - persons.Count: {Count}, personSearchText: '{SearchText}'", persons.Count, personSearchText);
+            
+            if (string.IsNullOrWhiteSpace(personSearchText))
+            {
+                Logger.LogInformation("Pas de recherche, retour de toutes les personnes: {Count}", persons.Count);
+                return persons;
+            }
+
+            var filtered = persons.Where(p => 
+                p.FullName.Contains(personSearchText, StringComparison.OrdinalIgnoreCase) ||
+                p.Role.Contains(personSearchText, StringComparison.OrdinalIgnoreCase) ||
+                p.Id.ToString().Contains(personSearchText, StringComparison.OrdinalIgnoreCase)
+            ).ToList();
+            
+            Logger.LogInformation("Résultat filtré: {Count} personnes", filtered.Count);
+            return filtered;
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            Logger.LogInformation("=== DÉBUT PersonListModal OnInitializedAsync ===");
+            Logger.LogInformation("Api est-il null? {IsNull}", Api == null);
+            
+            persons = (await Api.Persons_GetAllAsync()).ToList();
+            
+            Logger.LogInformation("Personnes chargées: {Count}", persons.Count);
+            Logger.LogInformation("=== FIN PersonListModal OnInitializedAsync ===");
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "ERREUR dans PersonListModal OnInitializedAsync: {Message}", ex.Message);
+        }
+    }
+
+    private async Task EditPerson(PersonDto person)
+    {
+        Logger.LogInformation("Édition de la personne: {PersonId}", person.Id);
+        // Ici vous pouvez ouvrir un autre modal pour l'édition
+        // await DialogService.OpenAsync<EditPersonModal>("Modifier la Personne", ...);
+    }
+
+    private async Task TogglePersonStatus(PersonDto person)
+    {
+        try
+        {
+            Logger.LogInformation("Désactivation de la personne: {PersonId}", person.Id);
+            await Api.Persons_DisableAsync(person.Id);
+            // Recharger la liste
+            persons = (await Api.Persons_GetAllAsync()).ToList();
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "ERREUR lors de la désactivation: {Message}", ex.Message);
+        }
+    }
+}

@@ -18,6 +18,7 @@ public class DeclarationEntity : BaseEntity
     public int PersonId { get; set; }
     public int LineId { get; set; }
     public int ProblemId { get; set; }
+    public int? StationId { get; set; }
 
 
     // Snapshots
@@ -29,6 +30,7 @@ public class DeclarationEntity : BaseEntity
     public Person Person { get; set; } = default!;
     public Line Line { get; set; } = default!;
     public Problem Problem { get; set; } = default!;
+    public Station? Station { get; set; }
     
 
     public ICollection<MaintenanceAction> Actions { get; set; } = new List<MaintenanceAction>();

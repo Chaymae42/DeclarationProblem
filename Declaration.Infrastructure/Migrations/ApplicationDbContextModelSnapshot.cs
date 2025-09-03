@@ -34,7 +34,9 @@ namespace Declaration.Infrastructure.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<DateTime>("DeclarationDate")
-                        .HasColumnType("datetime2");
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("GETUTCDATE()");
 
                     b.Property<int?>("DefectTypeId")
                         .HasColumnType("int");
@@ -67,7 +69,12 @@ namespace Declaration.Infrastructure.Migrations
                         .HasColumnType("nvarchar(150)");
 
                     b.Property<TimeSpan?>("StartDowntime")
-                        .HasColumnType("time");
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("time")
+                        .HasDefaultValueSql("GETUTCDATE()");
+
+                    b.Property<int?>("StationId")
+                        .HasColumnType("int");
 
                     b.Property<int>("Status")
                         .ValueGeneratedOnAdd()
@@ -97,6 +104,8 @@ namespace Declaration.Infrastructure.Migrations
                     b.HasIndex("ProblemId");
 
                     b.HasIndex("ProblemId1");
+
+                    b.HasIndex("StationId");
 
                     b.ToTable("Declaration", (string)null);
                 });
@@ -197,7 +206,9 @@ namespace Declaration.Infrastructure.Migrations
                         .HasColumnType("int");
 
                     b.Property<TimeSpan?>("EndTime")
-                        .HasColumnType("time");
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("time")
+                        .HasDefaultValueSql("GETUTCDATE()");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
@@ -210,7 +221,9 @@ namespace Declaration.Infrastructure.Migrations
                         .HasColumnType("nvarchar(100)");
 
                     b.Property<TimeSpan?>("RepairTime")
-                        .HasColumnType("time");
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("time")
+                        .HasDefaultValueSql("GETUTCDATE()");
 
                     b.Property<string>("SonProblemChanged")
                         .HasMaxLength(100)
@@ -357,6 +370,35 @@ namespace Declaration.Infrastructure.Migrations
                     b.ToTable("Problems");
                 });
 
+            modelBuilder.Entity("Declaration.Domain.Entities.Station", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsDisabled")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Stations");
+                });
+
             modelBuilder.Entity("Declaration.Domain.Entities.TraceabilityDetail", b =>
                 {
                     b.Property<int>("Id")
@@ -465,11 +507,17 @@ namespace Declaration.Infrastructure.Migrations
                         .WithMany("Declarations")
                         .HasForeignKey("ProblemId1");
 
+                    b.HasOne("Declaration.Domain.Entities.Station", "Station")
+                        .WithMany("Declarations")
+                        .HasForeignKey("StationId");
+
                     b.Navigation("Line");
 
                     b.Navigation("Person");
 
                     b.Navigation("Problem");
+
+                    b.Navigation("Station");
                 });
 
             modelBuilder.Entity("Declaration.Domain.Entities.MaintenanceAction", b =>
@@ -565,6 +613,11 @@ namespace Declaration.Infrastructure.Migrations
                 });
 
             modelBuilder.Entity("Declaration.Domain.Entities.Problem", b =>
+                {
+                    b.Navigation("Declarations");
+                });
+
+            modelBuilder.Entity("Declaration.Domain.Entities.Station", b =>
                 {
                     b.Navigation("Declarations");
                 });

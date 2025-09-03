@@ -1,5 +1,6 @@
 ﻿// src/Infrastructure/Declaration.Infrastructure/Persistence/ApplicationDbContext.cs
 using Declaration.Domain.Entities;
+
 using Microsoft.EntityFrameworkCore;
 
 
@@ -21,6 +22,8 @@ public class ApplicationDbContext : DbContext
     public DbSet<MaintenanceAction> MaintenanceActions { get; set; }
     public DbSet<TraceabilityHeader> TraceabilityHeaders { get; set; }
     public DbSet<TraceabilityDetail> TraceabilityDetails { get; set; }
+    public DbSet<Station> Stations { get; set; }
+
 
     public DbSet<Notification> Notifications { get; set; } = default!;
 
