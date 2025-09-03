@@ -1,0 +1,453 @@
+@page "/actionmaintenances/create"
+@using Radzen
+@using Radzen.Blazor
+@using Declaration.Web.ApiClient
+@inject ApiClient Api
+@inject NavigationManager Nav
+
+<PageTitle>Créer une Action de Maintenance</PageTitle>
+
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h3><i class="bi bi-tools me-2"></i> Nouvelle Action de Maintenance</h3>
+        <RadzenButton Text="Retour à la liste" Icon="arrow_back" Click="@GoBack" ButtonStyle="ButtonStyle.Secondary" />
+    </div>
+
+    @if (!string.IsNullOrEmpty(Error))
+    {
+        <RadzenAlert AlertStyle="AlertStyle.Danger" ShowCloseIcon="true" Close="@(() => Error = null)">
+            @Error
+        </RadzenAlert>
+    }
+
+    @if (!string.IsNullOrEmpty(Success))
+    {
+        <RadzenAlert AlertStyle="AlertStyle.Success" ShowCloseIcon="true" Close="@(() => Success = null)">
+            @Success
+        </RadzenAlert>
+    }
+
+    <!-- Formulaire de création -->
+    <div class="card shadow-sm">
+        <div class="card-header">
+            <h5 class="mb-0"><i class="bi bi-plus-circle me-2"></i> Informations de l'action de maintenance</h5>
+        </div>
+        <div class="card-body">
+            <RadzenTemplateForm TItem="MaintenanceActionForm" Data="@Model" Submit="@HandleSubmit">
+                <!-- Validation Summary -->
+                @if (!string.IsNullOrEmpty(Error))
+                {
+                    <div class="alert alert-danger">
+                        <i class="bi bi-exclamation-triangle me-2"></i>
+                        @Error
+                    </div>
+                }
+
+                <div class="row g-3">
+                    <!-- Type de défaut -->
+                    <div class="col-md-6">
+                        <RadzenLabel Text="Type de défaut *" />
+                        <RadzenDropDown TValue="int" 
+                                       @bind-Value="Model.DefectTypeId" 
+                                       Data="@DefectTypes" 
+                                       TextProperty="Name" 
+                                       ValueProperty="Id"
+                                       Name="DefectTypeId"
+                                       Placeholder="Sélectionner un type de défaut"
+                                       class="w-100" />
+                        <RadzenRequiredValidator Component="DefectTypeId" Text="Le type de défaut est requis" />
+                    </div>
+
+                    <!-- N° TMP -->
+                    <div class="col-md-6">
+                        <RadzenLabel Text="N° TMP" />
+                        <RadzenTextBox @bind-Value="Model.TmpNumber" 
+                                      Name="TmpNumber"
+                                      Placeholder="Numéro TMP"
+                                      class="w-100 bg-light" 
+                                      ReadOnly="true" />
+                        <small class="text-muted">Récupéré automatiquement depuis la déclaration</small>
+                    </div>
+
+                    <!-- Code TMP -->
+                    <div class="col-md-6">
+                        <RadzenLabel Text="Code TMP" />
+                        <RadzenTextBox @bind-Value="Model.TmpCode" 
+                                      Name="TmpCode"
+                                      Placeholder="Code TMP"
+                                      class="w-100" />
+                    </div>
+
+                    <!-- Champs masqués mais automatiquement calculés -->
+                    <div style="display: none;">
+                        <RadzenTextBox @bind-Value="Model.RepairTimeString" 
+                                      Name="RepairTime"
+                                      Placeholder="HH:MM"
+                                      @oninput="CalculateTotalDowntime"
+                                      class="w-100 bg-light" 
+                                      ReadOnly="true" />
+                        <RadzenTextBox @bind-Value="Model.EndTimeString" 
+                                      Name="EndTime"
+                                      Placeholder="HH:MM"
+                                      @oninput="CalculateTotalDowntime"
+                                      class="w-100" />
+                        <input type="hidden" @bind="TotalDowntimeDisplay" name="TotalDowntime" />
+                    </div>
+
+                    <!-- Sonde changée -->
+                    <div class="col-md-6">
+                        <RadzenLabel Text="Sonde changée" />
+                        <RadzenDropDown TValue="string" 
+                                       @bind-Value="Model.ProbeChanged" 
+                                       Data="@YesNoOptions"
+                                       Name="ProbeChanged"
+                                       Placeholder="Sélectionner"
+                                       AllowClear="true"
+                                       class="w-100" />
+                    </div>
+
+                    <!-- Type de problème -->
+                    <div class="col-md-6">
+                        <RadzenLabel Text="Type de problème" />
+                        <RadzenTextBox @bind-Value="Model.ProblemType" 
+                                      Name="ProblemType"
+                                      Placeholder="Type de problème"
+                                      class="w-100 bg-light" 
+                                      ReadOnly="true" />
+                        <small class="text-muted">Récupéré automatiquement depuis la déclaration</small>
+                    </div>
+
+                    <!-- Cavités -->
+                    <div class="col-md-6">
+                        <RadzenLabel Text="Cavités" />
+                        <RadzenTextBox @bind-Value="Model.Cavities" 
+                                      Name="Cavities"
+                                      Placeholder="Cavités"
+                                      class="w-100" />
+                    </div>
+
+                    <!-- Problème fils changé -->
+                    <div class="col-md-6">
+                        <RadzenLabel Text="Problème fils changé" />
+                        <RadzenDropDown TValue="string" 
+                                       @bind-Value="Model.SonProblemChanged" 
+                                       Data="@YesNoOptions"
+                                       Name="SonProblemChanged"
+                                       Placeholder="Sélectionner"
+                                       AllowClear="true"
+                                       class="w-100" />
+                    </div>
+
+                    <!-- Commentaires -->
+                    <div class="col-md-12">
+                        <RadzenLabel Text="Commentaires" />
+                        <RadzenTextArea @bind-Value="Model.Comments" 
+                                       Name="Comments"
+                                       Placeholder="Commentaires sur l'action de maintenance..."
+                                       Rows="4"
+                                       class="w-100" />
+                    </div>
+                </div>
+
+                <div class="card-footer d-flex justify-content-end gap-2 mt-4">
+                    <RadzenButton Text="Annuler" 
+                                 Icon="cancel" 
+                                 ButtonStyle="ButtonStyle.Secondary"
+                                 Click="@GoBack" />
+                    <RadzenButton Text="@(Submitting ? "Enregistrement..." : "Enregistrer")" 
+                                 Icon="@(Submitting ? "hourglass_empty" : "check")" 
+                                 ButtonStyle="ButtonStyle.Success" 
+                                 ButtonType="ButtonType.Submit"
+                                 Disabled="@Submitting" />
+                </div>
+            </RadzenTemplateForm>
+        </div>
+    </div>
+</div>
+
+@code {
+    private MaintenanceActionForm Model = new();
+    private bool Submitting = false;
+    private string? Error;
+    private string? Success;
+    private string TotalDowntimeDisplay = "";
+    private List<DefectTypeOption> DefectTypes = new();
+    private List<string> YesNoOptions = new() { "Oui", "Non" };
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Récupérer automatiquement l'ID de la déclaration depuis l'URL
+        var uri = Nav.ToAbsoluteUri(Nav.Uri);
+        var query = System.Web.HttpUtility.ParseQueryString(uri.Query);
+        var declarationIdParam = query["declarationId"];
+        
+        if (int.TryParse(declarationIdParam, out var declarationId))
+        {
+            Model.DeclarationId = declarationId;
+            Console.WriteLine($"ID de déclaration récupéré depuis l'URL: {declarationId}");
+            
+            // Récupérer automatiquement les données de la déclaration
+            await LoadDeclarationData(declarationId);
+        }
+        else
+        {
+            Console.WriteLine("Aucun ID de déclaration trouvé dans l'URL");
+            // Optionnel : rediriger vers une page d'erreur ou la liste
+            // Nav.NavigateTo("/declarations");
+        }
+        
+        // Initialiser automatiquement l'heure de réparation avec l'heure actuelle (UTC)
+        var currentTime = DateTime.UtcNow;
+        Model.RepairTimeString = $"{currentTime.Hour:D2}:{currentTime.Minute:D2}";
+        Console.WriteLine($"Heure de réparation initialisée automatiquement: {Model.RepairTimeString}");
+        
+        // Initialiser automatiquement l'heure de fin avec l'heure actuelle (UTC)
+        Model.EndTimeString = $"{currentTime.Hour:D2}:{currentTime.Minute:D2}";
+        Console.WriteLine($"Heure de fin initialisée automatiquement: {Model.EndTimeString}");
+        
+        // Calculer automatiquement la durée totale d'arrêt
+        CalculateTotalDowntime();
+        
+        await LoadDefectTypes();
+    }
+
+    // Méthode pour charger les données de la déclaration
+    private async Task LoadDeclarationData(int declarationId)
+    {
+        try
+        {
+            var declaration = await Api.Declarations_GetByIdAsync(declarationId);
+            if (declaration != null)
+            {
+                // Pré-remplir automatiquement les champs
+                Model.TmpNumber = declaration.TmpNumber ?? "";
+                Model.ProblemType = declaration.ProblemName ?? "";
+                
+                Console.WriteLine($"Données de déclaration chargées - TMP: {Model.TmpNumber}, Problème: {Model.ProblemType}");
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Erreur lors du chargement des données de déclaration: {ex.Message}");
+            // Ne pas afficher d'erreur à l'utilisateur, juste logger
+        }
+    }
+
+    private async Task LoadDefectTypes()
+    {
+        try
+        {
+            var defectTypes = await Api.DefectTypes_GetAllAsync();
+            DefectTypes = defectTypes?.Select(dt => new DefectTypeOption 
+            { 
+                Id = dt.Id, 
+                Name = dt.Name ?? $"Type {dt.Id}" 
+            }).ToList() ?? new();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Erreur lors du chargement des types de défauts: {ex.Message}");
+            Error = $"Erreur lors du chargement des types de défauts: {ex.Message}";
+        }
+    }
+
+    // Calcul automatique du temps d'arrêt en temps réel
+    private void CalculateTotalDowntime()
+    {
+        try
+        {
+            // Si l'heure de réparation est vide, utiliser l'heure actuelle (UTC)
+            var repairTimeString = string.IsNullOrEmpty(Model.RepairTimeString) 
+                ? DateTime.UtcNow.ToString("HH:mm") 
+                : Model.RepairTimeString;
+            
+            if (TimeSpan.TryParse(repairTimeString, out var startTime) && 
+                TimeSpan.TryParse(Model.EndTimeString, out var endTime))
+            {
+                // Gestion du passage de minuit
+                if (endTime < startTime)
+                {
+                    endTime = endTime.Add(TimeSpan.FromDays(1));
+                }
+
+                var totalTime = endTime - startTime;
+                var totalMinutes = (int)totalTime.TotalMinutes;
+                var hours = totalMinutes / 60;
+                var minutes = totalMinutes % 60;
+
+                // Affichage formaté avec icône
+                TotalDowntimeDisplay = $"{hours:D2}h {minutes:D2}min ({totalMinutes} minutes)";
+                
+                // Forcer la mise à jour de l'interface
+                StateHasChanged();
+            }
+            else if (!string.IsNullOrEmpty(Model.EndTimeString))
+            {
+                // Si seulement l'heure de fin est saisie, afficher un message d'attente
+                TotalDowntimeDisplay = "En attente de l'heure de réparation...";
+                StateHasChanged();
+            }
+            else
+            {
+                TotalDowntimeDisplay = "";
+                StateHasChanged();
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Erreur dans le calcul: {ex.Message}");
+            TotalDowntimeDisplay = "Erreur de calcul";
+            StateHasChanged();
+        }
+    }
+
+    private async Task HandleSubmit(MaintenanceActionForm args)
+    {
+        if (Submitting) return;
+
+        try
+        {
+            Submitting = true;
+            Error = Success = null;
+
+            // Mettre à jour automatiquement l'heure de fin avec l'heure actuelle lors de l'enregistrement (UTC)
+            var currentTime = DateTime.UtcNow;
+            Model.EndTimeString = $"{currentTime.Hour:D2}:{currentTime.Minute:D2}";
+            Console.WriteLine($"Heure de fin mise à jour automatiquement lors de l'enregistrement: {Model.EndTimeString}");
+            
+            // Recalculer la durée totale d'arrêt
+            CalculateTotalDowntime();
+
+            Console.WriteLine("=== DÉBUT SOUMISSION ACTION MAINTENANCE ===");
+            Console.WriteLine($"DeclarationId: {Model.DeclarationId}");
+            Console.WriteLine($"DefectTypeId: {Model.DefectTypeId}");
+            Console.WriteLine($"TmpNumber: {Model.TmpNumber}");
+            Console.WriteLine($"ProblemType: {Model.ProblemType}");
+            Console.WriteLine($"RepairTime: {Model.RepairTimeString}");
+            Console.WriteLine($"EndTime: {Model.EndTimeString}");
+            Console.WriteLine($"TotalDowntime: {TotalDowntimeDisplay}");
+
+            // Validation des heures
+            TimeSpan? repairTime = null;
+            TimeSpan? endTime = null;
+
+            if (!string.IsNullOrEmpty(Model.RepairTimeString))
+            {
+                if (!TimeSpan.TryParse(Model.RepairTimeString, out var parsedRepairTime))
+                {
+                    Error = "Format d'heure de réparation invalide. Utilisez HH:MM";
+                    return;
+                }
+                repairTime = parsedRepairTime;
+                Console.WriteLine($"Heure réparation parsée: {repairTime}");
+            }
+
+            if (!string.IsNullOrEmpty(Model.EndTimeString))
+            {
+                if (!TimeSpan.TryParse(Model.EndTimeString, out var parsedEndTime))
+                {
+                    Error = "Format d'heure de fin invalide. Utilisez HH:MM";
+                    return;
+                }
+                endTime = parsedEndTime;
+                Console.WriteLine($"Heure fin parsée: {endTime}");
+            }
+
+            var dto = new CreateMaintenanceActionDto
+            {
+                DeclarationId = Model.DeclarationId,
+                DefectTypeId = Model.DefectTypeId,
+                TmpNumber = Model.TmpNumber ?? string.Empty,
+                TmpCode = Model.TmpCode ?? string.Empty,
+                RepairTime = repairTime,
+                EndTime = endTime,
+                ProbeChanged = Model.ProbeChanged ?? string.Empty,
+                ProblemType = Model.ProblemType ?? string.Empty,
+                Cavities = Model.Cavities ?? string.Empty,
+                SonProblemChanged = Model.SonProblemChanged ?? string.Empty,
+                Comments = Model.Comments ?? string.Empty
+            };
+
+            Console.WriteLine("=== APPEL API MaintenanceActions_CreateAsync ===");
+            var result = await Api.MaintenanceActions_CreateAsync(dto);
+            Console.WriteLine($"=== RÉSULTAT API: {result} ===");
+            
+            // Vérifier si l'opération a réussi malgré une erreur
+            if (result != null)
+            {
+                Success = "Action de maintenance créée avec succès !";
+                Console.WriteLine("✅ SUCCÈS: Action de maintenance créée");
+                
+                // Redirection après un délai vers la page des actions de maintenance
+                await Task.Delay(2000);
+                Nav.NavigateTo("/maintenance-actions?refresh=true");
+            }
+            else
+            {
+                Error = "L'API n'a pas retourné de confirmation de création";
+                Console.WriteLine("❌ ERREUR: Pas de confirmation de l'API");
+            }
+        }
+        catch (ApiException ex)
+        {
+            Console.WriteLine($"=== ERREUR API DÉTAILLÉE ===");
+            Console.WriteLine($"Message: {ex.Message}");
+            Console.WriteLine($"Response: {ex.Response}");
+            Console.WriteLine($"StatusCode: {ex.StatusCode}");
+            Console.WriteLine($"StackTrace: {ex.StackTrace}");
+            
+            // Vérifier si c'est une erreur 200 (OK) ou 201 (Created) qui peut être considérée comme un succès
+            if (ex.StatusCode == 200 || ex.StatusCode == 201)
+            {
+                Success = "Action de maintenance créée avec succès !";
+                Console.WriteLine($"✅ SUCCÈS: Code {ex.StatusCode} - Ressource créée malgré l'erreur de l'API");
+                
+                await Task.Delay(2000);
+                Nav.NavigateTo("/maintenance-actions?refresh=true");
+            }
+            else
+            {
+                Error = $"Erreur API (Code {ex.StatusCode}): {ex.Response ?? ex.Message}";
+                Console.WriteLine($"❌ ERREUR API: Code {ex.StatusCode}");
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"=== ERREUR INATTENDUE ===");
+            Console.WriteLine($"Type: {ex.GetType().Name}");
+            Console.WriteLine($"Message: {ex.Message}");
+            Console.WriteLine($"StackTrace: {ex.StackTrace}");
+            
+            Error = $"Erreur inattendue: {ex.Message}";
+        }
+        finally
+        {
+            Submitting = false;
+            Console.WriteLine("=== FIN SOUMISSION ===");
+        }
+    }
+
+    private void GoBack() => Nav.NavigateTo("/maintenance-actions");
+
+    // Modèle de formulaire simplifié
+    public class MaintenanceActionForm
+    {
+        public int DeclarationId { get; set; }
+        public int DefectTypeId { get; set; }
+        public string? TmpNumber { get; set; }
+        public string? TmpCode { get; set; }
+        public string? RepairTimeString { get; set; }
+        public string? EndTimeString { get; set; }
+        public string? ProbeChanged { get; set; }
+        public string? ProblemType { get; set; }
+        public string? Cavities { get; set; }
+        public string? SonProblemChanged { get; set; }
+        public string? Comments { get; set; }
+    }
+
+    public class DefectTypeOption
+    {
+        public int Id { get; set; }
+        public string Name { get; set; } = string.Empty;
+    }
+}

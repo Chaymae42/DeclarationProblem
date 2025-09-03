@@ -29,7 +29,7 @@ public class TraceabilityController : ControllerBase
         CancellationToken ct)
     {
         var result = await _mediator.Send(new CreateTraceabilityHeaderCommand(dto), ct);
-        return CreatedAtAction(nameof(GetHeaderById), new { id = result.Id }, result);
+        return Ok(result); // Retourner 200 au lieu de 201 pour éviter le conflit avec le client NSwag
     }
 
     // Update header
@@ -71,7 +71,7 @@ public class TraceabilityController : ControllerBase
     {
         dto.TraceabilityHeaderId = headerId;
         var id = await _mediator.Send(new AddTraceabilityDetailCommand(dto), ct);
-        return CreatedAtAction(nameof(GetDetailById), new { id }, id);
+        return Ok(id); // Retourner 200 au lieu de 201 pour éviter le conflit avec le client NSwag
     }
 
     // Update detail

@@ -23,8 +23,8 @@ public class GetMaintenanceActionByIdQueryHandler : IRequestHandler<GetMaintenan
             Id = e.Id,
             DeclarationId = e.DeclarationId,
             DefectTypeId = e.DefectTypeId,
-            RepairTime = e.RepairTime,
-            EndTime = e.EndTime,
+            RepairTime = e.RepairTime?.ToTimeSpan(), // Conversion TimeOnly -> TimeSpan
+            EndTime = e.EndTime?.ToTimeSpan(),       // Conversion TimeOnly -> TimeSpan
             TmpNumber = e.TmpNumber,
             TmpCode = e.TmpCode,
             ProbeChanged = e.ProbeChanged,

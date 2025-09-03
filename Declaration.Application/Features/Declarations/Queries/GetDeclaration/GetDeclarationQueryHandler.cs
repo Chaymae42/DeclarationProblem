@@ -41,6 +41,7 @@ public class GetDeclarationQueryHandler : IRequestHandler<GetDeclarationQuery, D
             StartDowntime = e.StartDowntime,     
             TMPNumber = e.TMPNumber,             
             IsDisabled = e.IsDisabled,
+            Status = e.Status,  // Ajouter le statut
 
             PersonId = e.PersonId,
             LineId = e.LineId,
@@ -50,9 +51,12 @@ public class GetDeclarationQueryHandler : IRequestHandler<GetDeclarationQuery, D
             TeamLeader = e.TeamLeader,
             ProblemName = e.ProblemName,
 
-            // Pour l’UI (navigations)
+            // Pour l'UI (navigations)
             PersonName = person?.FullName,
-            LineName = line?.NameLine
+            LineName = line?.NameLine,
+            Customer = line?.Customer,
+            NameLine = line?.NameLine,
+            Problem = e.ProblemName
         };
     }
 }

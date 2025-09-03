@@ -3,6 +3,13 @@ using Declaration.Application.Features.Declarations.DTOs;
 using Declaration.Domain.Entities;
 using Declaration.Domain.Interfaces;
 using MediatR;
+using Declaration.Application.Interfaces;
+using Declaration.Domain.Events;
+using Declaration.Domain.Enums;
+using Microsoft.Extensions.Logging;
+
+using CustomNotificationPublisher = Declaration.Application.Interfaces.INotificationPublisher;
+using MediatrNotificationPublisher = MediatR.INotificationPublisher;
 
 namespace Declaration.Application.Features.Declarations.Commands.CreateDeclaration;
 
@@ -13,69 +20,210 @@ public class CreateDeclarationCommandHandler : IRequestHandler<CreateDeclaration
     private readonly ILineRepository _lines;
     private readonly IProblemRepository _problems;
     private readonly IDeclarationRepository _repo;
+    private readonly CustomNotificationPublisher _notificationPublisher;
+    private readonly ILogger<CreateDeclarationCommandHandler> _logger;
+
 
     public CreateDeclarationCommandHandler(
 
         IDeclarationRepository declarations,
         IPersonRepository persons,
         ILineRepository lines,
-        IProblemRepository problems)
+        IProblemRepository problems,
+        CustomNotificationPublisher notificationPublisher,
+        ILogger<CreateDeclarationCommandHandler> logger)
     {
         _declarations = declarations;
         _persons = persons;
         _lines = lines;
+        _notificationPublisher = notificationPublisher;
         _problems = problems;
+        _logger = logger;
     }
    
 
     public async Task<DeclarationDto> Handle(CreateDeclarationCommand request, CancellationToken ct)
     {
-        var d = request.Dto;
+        try
+        {
+            _logger.LogInformation("🚀 HANDLER: Début de CreateDeclaration - Thread: {ThreadId}", Environment.CurrentManagedThreadId);
+            
+            var d = request.Dto;
+            _logger.LogInformation("📋 HANDLER: DTO reçu - PersonId: {PersonId}, LineId: {LineId}, ProblemId: {ProblemId}, TmpNumber: {TmpNumber}", 
+                d.PersonId, d.LineId, d.ProblemId, d.TmpNumber);
+            
+            _logger.LogInformation("🔍 HANDLER: Vérification de l'existence des entités...");
 
-        var person = await _persons.GetByIdAsync(d.PersonId, ct)
-                     ?? throw new Exception($"Matricule introuvable: {d.PersonId}");
+        // Vérifier que la personne existe
+        _logger.LogInformation("👤 HANDLER: Recherche de la personne avec ID: {PersonId}", d.PersonId);
+        var person = await _persons.GetByIdAsync(d.PersonId, ct);
+        if (person == null)
+        {
+            _logger.LogError("❌ HANDLER: Personne avec ID {PersonId} introuvable", d.PersonId);
+            throw new ArgumentException($"Matricule introuvable: {d.PersonId}. Veuillez vérifier que cette personne existe dans la base de données.");
+        }
+        _logger.LogInformation("✅ HANDLER: Personne trouvée - Nom: {FullName}, ID: {Id}", person.FullName, person.Id);
 
-        var line = await _lines.GetByIdAsync(d.LineId, ct)
-                   ?? throw new Exception($"Ligne introuvable: {d.LineId}");
+        // Vérifier que la ligne existe
+        _logger.LogInformation("🏭 HANDLER: Recherche de la ligne avec ID: {LineId}", d.LineId);
+        var line = await _lines.GetByIdAsync(d.LineId, ct);
+        if (line == null)
+        {
+            _logger.LogError("❌ HANDLER: Ligne avec ID {LineId} introuvable", d.LineId);
+            throw new ArgumentException($"Ligne introuvable: {d.LineId}. Veuillez vérifier que cette ligne existe dans la base de données.");
+        }
+        _logger.LogInformation("✅ HANDLER: Ligne trouvée - Nom: {NameLine}, TeamLeader: {TeamLeader}, ID: {Id}", line.NameLine, line.TeamLeader, line.Id);
 
-        var problem = await _problems.GetByIdAsync(d.ProblemId, ct)
-                      ?? throw new Exception($"Problème introuvable: {d.ProblemId}");
+        // Vérifier que le problème existe
+        _logger.LogInformation("⚠️ HANDLER: Recherche du problème avec ID: {ProblemId}", d.ProblemId);
+        var problem = await _problems.GetByIdAsync(d.ProblemId, ct);
+        if (problem == null)
+        {
+            _logger.LogError("❌ HANDLER: Problème avec ID {ProblemId} introuvable", d.ProblemId);
+            throw new ArgumentException($"Problème introuvable: {d.ProblemId}. Veuillez vérifier que ce problème existe dans la base de données.");
+        }
+        _logger.LogInformation("✅ HANDLER: Problème trouvé - Nom: {NameProb}, ID: {Id}", problem.NameProb, problem.Id);
 
+        // StartDowntime est automatiquement défini à l'heure actuelle (UTC)
+        var startDowntime = TimeOnly.FromDateTime(DateTime.UtcNow);
+        _logger.LogInformation("⏰ HANDLER: StartDowntime calculé: {StartDowntime}", startDowntime);
+
+        _logger.LogInformation("🏗️ HANDLER: Création de l'entité DeclarationEntity...");
         var entity = new DeclarationEntity
         {
             PersonId = person.Id,
             LineId = line.Id,
             ProblemId = problem.Id,
 
-            StartDowntime = d.StartDowntime,
-            TMPNumber = d.TMPNumber,
+            StartDowntime = startDowntime,  // Heure actuelle automatique
+            TMPNumber = d.TmpNumber,        // Utiliser TmpNumber du DTO
+            // DeclarationDate est automatiquement définie par le constructeur
 
             // snapshots automatiques
             TeamLeader = line.TeamLeader,     // <- signature chef de ligne depuis Line
             ProblemName = problem.NameProb     // <- libellé du problème
 
         };
+        
+        _logger.LogInformation("📝 HANDLER: Entité créée - PersonId: {PersonId}, LineId: {LineId}, ProblemId: {ProblemId}, TeamLeader: {TeamLeader}, ProblemName: {ProblemName}", 
+            entity.PersonId, entity.LineId, entity.ProblemId, entity.TeamLeader, entity.ProblemName);
 
+        _logger.LogInformation("💾 HANDLER: Sauvegarde de l'entité en base de données...");
         await _declarations.AddAsync(entity, ct);
+        _logger.LogInformation("✅ HANDLER: Entité sauvegardée avec succès - ID généré: {Id}", entity.Id);
+
+
+        if (entity.Id > 0)
+        {
+            _logger.LogInformation("🔔 HANDLER: Création de l'événement de notification...");
+            
+            // Déterminer la priorité basée sur le nom du problème
+            var priority = DeterminePriority(problem.NameProb, line.Id);
+            _logger.LogInformation("🎯 HANDLER: Priorité déterminée: {Priority}", priority);
+
+            // Créer l'événement de notification
+            var notificationEvent = new DeclarationCreatedEvent(
+                declarationId: entity.Id,
+                personId: entity.PersonId,
+                lineId: entity.LineId,
+                problemName: entity.ProblemName, // déjà rempli depuis problem.NameProb
+                teamLeader: entity.TeamLeader,   // déjà rempli depuis line.TeamLeader
+                startDateTime: entity.StartDowntime,
+                priority: priority
+            );
+
+            // Publier l'événement vers RabbitMQ
+            _logger.LogInformation("📤 HANDLER: Publication de l'événement vers RabbitMQ...");
+            await _notificationPublisher.PublishDeclarationCreatedAsync(notificationEvent);
+            _logger.LogInformation("✅ HANDLER: Événement publié avec succès");
+        }
 
         // On mappe en DTO
-        return new DeclarationDto
+        _logger.LogInformation("🔄 HANDLER: Mapping vers DeclarationDto...");
+        var result = new DeclarationDto
         {
             Id = entity.Id,
             DeclarationDate = entity.DeclarationDate,
             StartDowntime = entity.StartDowntime,
-            TMPNumber = entity.TMPNumber,
+            TMPNumber = entity.TMPNumber,  // Mapper depuis l'entité
             IsDisabled = entity.IsDisabled,
+            Status = entity.Status,         // Statut par défaut
 
             PersonId = entity.PersonId,
             LineId = entity.LineId,
             ProblemId = entity.ProblemId,
 
-            // pour l'UI
+            // Snapshots
+            TeamLeader = entity.TeamLeader,
+            ProblemName = entity.ProblemName,
+
+            // Navigation simplifiée
             PersonName = person.FullName,
             LineName = line.NameLine,
-            TeamLeader = entity.TeamLeader,
-            ProblemName = entity.ProblemName
+            Problem = problem.NameProb,     // Alias pour ProblemName
+
+            // Propriétés pour l'affichage
+            Customer = line.Customer,       // Depuis Line
+            NameLine = line.NameLine        // Alias pour LineName
         };
+        
+        _logger.LogInformation("✅ HANDLER: DeclarationDto créé avec succès - ID: {Id}, PersonName: {PersonName}, LineName: {LineName}", 
+            result.Id, result.PersonName, result.LineName);
+        
+        _logger.LogInformation("📊 HANDLER: Détails complets du DTO - Customer: {Customer}, Problem: {Problem}, Status: {Status}, TMPNumber: {TMPNumber}", 
+            result.Customer, result.Problem, result.Status, result.TMPNumber);
+        
+        return result;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "💥 HANDLER: ERREUR CRITIQUE dans CreateDeclaration - Type: {ExceptionType}, Message: {Message}, StackTrace: {StackTrace}", 
+                ex.GetType().Name, ex.Message, ex.StackTrace);
+            
+            // Log des détails de l'exception
+            if (ex.InnerException != null)
+            {
+                _logger.LogError("🔍 HANDLER: Exception interne - Type: {InnerExceptionType}, Message: {InnerMessage}", 
+                    ex.InnerException.GetType().Name, ex.InnerException.Message);
+            }
+            
+            throw; // Relancer l'exception pour que le contrôleur puisse la gérer
+        }
+    }
+
+    // AJOUTER cette méthode privée pour déterminer la priorité
+    private NotificationPriority DeterminePriority(string problemName, int lineId)
+    {
+        var problemLower = problemName.ToLower();
+
+        // Mots-clés critiques qui nécessitent une alerte immédiate
+        var criticalKeywords = new[] {
+            "arrêt", "panne", "urgence", "critique", "sécurité", "stop",
+            "accident", "danger", "feu", "électrique"
+        };
+        if (criticalKeywords.Any(keyword => problemLower.Contains(keyword)))
+        {
+            return NotificationPriority.Critical;
+        }
+
+        // Mots-clés pour problèmes importants
+        var highKeywords = new[] {
+            "défaut", "problème", "dysfonctionnement", "anomalie",
+            "maintenance", "réparation", "blocage"
+        };
+        if (highKeywords.Any(keyword => problemLower.Contains(keyword)))
+        {
+            return NotificationPriority.High;
+        }
+
+        // Lignes de production critiques (adaptez selon votre usine)
+        var criticalLines = new[] { 1, 2, 5, 10 }; // Exemple : lignes principales
+        if (criticalLines.Contains(lineId))
+        {
+            return NotificationPriority.High;
+        }
+
+        // Par défaut : priorité moyenne
+        return NotificationPriority.Medium;
     }
 }

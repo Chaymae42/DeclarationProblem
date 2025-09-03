@@ -1,89 +1,131 @@
-using Declaration.Application.Features.Persons.Commands.CreatePerson;
-using Declaration.Domain.Interfaces;
-using Declaration.Infrastructure.Persistence;
-using Declaration.Infrastructure.Persistence.Repositories;
-using Declaration.Infrastructure.Repositories;
-using Microsoft.EntityFrameworkCore;
-using Declaration.Infrastructure;
 using Declaration.Application;
-
-
+using Declaration.Application.Features.Persons.Commands.CreatePerson;
+using Declaration.Infrastructure;
+using Declaration.Infrastructure.Configuration;
+using Declaration.Infrastructure.Persistence;
+using Declaration.Domain.Entities;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using System.Text.Json;
 
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-builder.Services.AddOpenApi();
-
-// Add services to the container.
-builder.Services.AddControllers();
+// Services de base
+builder.Services.AddControllers()
+.AddJsonOptions(o =>
+ {
+     o.JsonSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
+ });
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
+builder.Services.AddOpenApiDocument();
 
-
+// Services de l'application
 builder.Services.AddApplication();
 builder.Services.AddInfrastructureServices(builder.Configuration);
 
+// Configuration RabbitMQ
+builder.Services.Configure<RabbitMqSettings>(
+    builder.Configuration.GetSection("RabbitMqSettings"));
 
-
-// Ajouter DbContext avec SQL Server
-
+// DbContext avec SQL Server
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
-
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlServer(connectionString));
 
-// MediatR configuration
-builder.Services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(typeof(CreatePersonCommand).Assembly));
+// MediatR
+builder.Services.AddMediatR(cfg =>
+    cfg.RegisterServicesFromAssembly(typeof(CreatePersonCommand).Assembly));
 
-
+// CORS - Configuration pour développement
+builder.Services.AddCors(options =>
+{
+    options.AddDefaultPolicy(policy =>
+    {
+        policy.AllowAnyOrigin()  // En développement, autorise toutes les origines
+            .AllowAnyHeader()
+            .AllowAnyMethod();
+        // Note: AllowCredentials() ne peut pas être utilisée avec AllowAnyOrigin()
+    });
+});
 
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
+// Pipeline HTTP
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
+    
+    app.UseOpenApi();
+    app.UseSwaggerUi();
 }
 
 app.UseHttpsRedirection();
 
-var summaries = new[]
-{
-    "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"
-};
+// IMPORTANT: CORS avant Authorization et Controllers
+app.UseCors();
 
-app.MapGet("/weatherforecast", () =>
-{
-    var forecast =  Enumerable.Range(1, 5).Select(index =>
-        new WeatherForecast
-        (
-            DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
-            Random.Shared.Next(-20, 55),
-            summaries[Random.Shared.Next(summaries.Length)]
-        ))
-        .ToArray();
-    return forecast;
-})
-.WithName("GetWeatherForecast");
-
-// Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
-{
-    app.UseSwagger();
-    app.UseSwaggerUI();
-}
-app.UseHttpsRedirection();
-
+app.UseAuthentication(); // Si vous utilisez l'auth
 app.UseAuthorization();
 
 app.MapControllers();
 
-app.Run();
-
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
+// 🌱 SEEDER AUTOMATIQUE - Ajout de données de test
+using (var scope = app.Services.CreateScope())
 {
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
+    var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+    
+    try
+    {
+        // Vérifier si des données existent déjà
+        if (!context.Persons.Any())
+        {
+            Console.WriteLine("🌱 SEEDER: Ajout de données de test...");
+            
+            // Ajouter des personnes de test
+            var persons = new List<Person>
+            {
+                new Person { FullName = "Jean Dupont", IsDisabled = false },
+                new Person { FullName = "Marie Martin", IsDisabled = false },
+                new Person { FullName = "Pierre Durand", IsDisabled = false }
+            };
+            context.Persons.AddRange(persons);
+            
+            // Ajouter des lignes de test
+            var lines = new List<Line>
+            {
+                new Line { NameLine = "Ligne 1", TeamLeader = "Michel Dubois", Customer = "Client A", IsDisabled = false },
+                new Line { NameLine = "Ligne 2", TeamLeader = "Sophie Martin", Customer = "Client B", IsDisabled = false },
+                new Line { NameLine = "Ligne 3", TeamLeader = "Pierre Durand", Customer = "Client C", IsDisabled = false }
+            };
+            context.Lines.AddRange(lines);
+            
+            // Ajouter des problèmes de test
+            var problems = new List<Problem>
+            {
+                new Problem { NameProb = "Panne mécanique", IsDisabled = false },
+                new Problem { NameProb = "Problème électrique", IsDisabled = false },
+                new Problem { NameProb = "Défaut qualité", IsDisabled = false }
+            };
+            context.Problems.AddRange(problems);
+            
+            // Sauvegarder toutes les données
+            await context.SaveChangesAsync();
+            Console.WriteLine("✅ SEEDER: Données de test ajoutées avec succès !");
+            Console.WriteLine($"   - {persons.Count} personnes créées (IDs: {string.Join(", ", persons.Select(p => p.Id))})");
+            Console.WriteLine($"   - {lines.Count} lignes créées (IDs: {string.Join(", ", lines.Select(l => l.Id))})");
+            Console.WriteLine($"   - {problems.Count} problèmes créés (IDs: {string.Join(", ", problems.Select(p => p.Id))})");
+        }
+        else
+        {
+            Console.WriteLine("ℹ️ SEEDER: Des données existent déjà, pas de seeder nécessaire.");
+        }
+    }
+    catch (Exception ex)
+    {
+        Console.WriteLine($"❌ SEEDER: Erreur lors de l'ajout des données de test: {ex.Message}");
+    }
 }
+
+app.Run();

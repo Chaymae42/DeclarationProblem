@@ -1,6 +1,5 @@
 ﻿// src/Core/Declaration.Application/Features/Traceability/Commands/AddDetail/AddTraceabilityDetailCommandValidator.cs
 using FluentValidation;
-using System.Reflection.PortableExecutable;
 using Declaration.Domain.Interfaces;
 
 namespace Declaration.Application.Features.Traceability.Commands.AddDetail;

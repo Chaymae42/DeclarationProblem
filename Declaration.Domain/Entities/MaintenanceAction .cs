@@ -22,6 +22,9 @@ public class MaintenanceAction : BaseEntity
     public string? Cavities { get; set; }
     public string? SonProblemChanged { get; set; }
     public string? Comments { get; set; }
+    
+    // Champ pour stocker la durée totale en minutes
+    public double? TotalMinutes { get; set; }
 
     public void Close(TimeOnly finishedAt)
     {

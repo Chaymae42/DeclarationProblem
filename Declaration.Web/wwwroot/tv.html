@@ -1,0 +1,82 @@
+﻿<!doctype html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <title>TV Incidents</title>
+    <style>
+        body {
+            margin: 0;
+            background: #111;
+            color: #eee;
+            font-family: system-ui;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(3,1fr);
+            gap: 16px;
+            padding: 24px;
+        }
+
+        .card {
+            border-radius: 16px;
+            min-height: 120px;
+            padding: 16px;
+            box-shadow: 0 10px 24px #0007;
+            transition: 300ms
+        }
+
+        .red {
+            background: #3b0000;
+            border: 2px solid #c00;
+        }
+
+        .green {
+            background: #003b00;
+            border: 2px solid #0c0;
+        }
+
+        .title {
+            font-size: 22px;
+            font-weight: 700;
+            margin-bottom: 6px
+        }
+
+        .msg {
+            opacity: .9
+        }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js"></script>
+</head>
+<body>
+    <div class="grid" id="grid"></div>
+    <script>
+    const grid = document.getElementById('grid');
+    const items = new Map(); // id -> element
+
+    function upsert(id, title, message, color){
+      let el = items.get(id);
+      if(!el){ el = document.createElement('div'); el.className='card'; grid.prepend(el); items.set(id, el); }
+      el.className = 'card ' + color;
+      el.innerHTML = `<div class="title">${title}</div><div class="msg">${message}</div>`;
+    }
+    function removeAfter(id, ms){ setTimeout(()=>{ const el = items.get(id); if(el){ el.remove(); items.delete(id);} }, ms); }
+
+    const hub = new signalR.HubConnectionBuilder().withUrl('/hubs/notifications').withAutomaticReconnect().build();
+
+    hub.on('NewNotification', vm => {
+      // vm: { id, title, message, occurredAt? }
+      upsert(vm.id, vm.title ?? 'Alerte', vm.message ?? '', 'red');
+    });
+
+    hub.on('NotificationResolved', vm => {
+      // vm: { incidentId }
+      const el = items.get(vm.incidentId);
+      if(el){ el.classList.remove('red'); el.classList.add('green'); }
+      removeAfter(vm.incidentId, 10000);
+    });
+
+    hub.start().catch(console.error);
+    </script>
+</body>
+</html>

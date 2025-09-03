@@ -1,0 +1,374 @@
+@page "/traceability/create"
+@using Radzen
+@using Radzen.Blazor
+@using Declaration.Web.ApiClient
+@inject ApiClient Api
+@inject NavigationManager Nav
+
+<PageTitle>Créer une Traçabilité</PageTitle>
+
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h3><i class="bi bi-diagram-3 me-2"></i> Nouvelle Traçabilité</h3>
+        <RadzenButton Text="Retour à la liste" Icon="arrow_back" Click="@GoBack" ButtonStyle="ButtonStyle.Secondary" />
+    </div>
+
+    @if (!string.IsNullOrEmpty(Error))
+    {
+        <RadzenAlert AlertStyle="AlertStyle.Danger" ShowCloseIcon="true" Close="@(() => Error = null)">
+            @Error
+        </RadzenAlert>
+    }
+
+    @if (!string.IsNullOrEmpty(Success))
+    {
+        <RadzenAlert AlertStyle="AlertStyle.Success" ShowCloseIcon="true" Close="@(() => Success = null)">
+            @Success
+        </RadzenAlert>
+    }
+
+    <!-- Formulaire de traçabilité avec tableau -->
+    <div class="card shadow-sm">
+        <div class="card-header">
+            <h5 class="mb-0"><i class="bi bi-plus-circle me-2"></i> Formulaire de Traçabilité</h5>
+        </div>
+        <div class="card-body">
+            <RadzenTemplateForm TItem="TraceabilityForm" Data="@Model" Submit="@HandleSubmit">
+                <!-- Informations générales -->
+                <div class="row g-3 mb-4">
+                    <div class="col-md-6">
+                        <RadzenLabel Text="Qualité *" />
+                        <RadzenDropDown TValue="int" 
+                                       @bind-Value="Model.PersonId" 
+                                       Data="@QualityPersons"
+                                       TextProperty="FullName"
+                                       ValueProperty="Id"
+                                       Name="PersonId"
+                                       Placeholder="Sélectionner l'opérateur qualité"
+                                       class="w-100" />
+                        <RadzenRequiredValidator Component="PersonId" Text="L'opérateur qualité est requis" />
+                    </div>
+                    <div class="col-md-6">
+                        <RadzenLabel Text="Test *" />
+                        <RadzenDropDown TValue="int" 
+                                       @bind-Value="Model.TestPersonId" 
+                                       Data="@TestPersons"
+                                       TextProperty="FullName"
+                                       ValueProperty="Id"
+                                       Name="TestPersonId"
+                                       Placeholder="Sélectionner le technicien/ingénieur"
+                                       class="w-100" />
+                        <RadzenRequiredValidator Component="TestPersonId" Text="Le technicien/ingénieur est requis" />
+                    </div>
+                </div>
+
+                <!-- Tableau de traçabilité -->
+                <div class="table-responsive">
+                    <table class="table table-bordered table-hover">
+                        <thead class="table-primary">
+                            <tr>
+                                <th style="width: 200px;">État</th>
+                                <th style="width: 200px;">Numéros de série des faisceaux</th>
+                                <th style="width: 200px;">Terminals Vérification</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <!-- Ligne AVANT -->
+                            <tr>
+                                <td class="fw-bold">AVANT</td>
+                                <td>
+                                    <div class="d-flex flex-column gap-2">
+                                        <RadzenTextBox @bind-Value="Model.BeforeBundle1" Name="BeforeBundle1" Placeholder="" class="w-100" />
+                                        <RadzenTextBox @bind-Value="Model.BeforeBundle2" Name="BeforeBundle2" Placeholder="" class="w-100" />
+                                        <RadzenTextBox @bind-Value="Model.BeforeBundle3" Name="BeforeBundle3" Placeholder="" class="w-100" />
+                                        <RadzenTextBox @bind-Value="Model.BeforeBundle4" Name="BeforeBundle4" Placeholder="" class="w-100" />
+                                        <RadzenTextBox @bind-Value="Model.BeforeBundle5" Name="BeforeBundle5" Placeholder="" class="w-100" />
+                                    </div>
+                                </td>
+                                <td>
+                                    <RadzenDropDown TValue="string" @bind-Value="Model.BeforeVerification" 
+                                                   Data="@VerificationOptions" Name="BeforeVerification" 
+                                                   Placeholder="Sélectionner la vérification" class="w-100" />
+                                </td>
+                            </tr>
+                            
+                            <!-- Ligne APRÈS -->
+                            <tr>
+                                <td class="fw-bold">APRÈS</td>
+                                <td>
+                                    <div class="d-flex flex-column gap-2">
+                                        <RadzenTextBox @bind-Value="Model.AfterBundle1" Name="AfterBundle1" Placeholder="" class="w-100" />
+                                        <RadzenTextBox @bind-Value="Model.AfterBundle2" Name="AfterBundle2" Placeholder="" class="w-100" />
+                                        <RadzenTextBox @bind-Value="Model.AfterBundle3" Name="AfterBundle3" Placeholder="" class="w-100" />
+                                        <RadzenTextBox @bind-Value="Model.AfterBundle4" Name="AfterBundle4" Placeholder="" class="w-100" />
+                                        <RadzenTextBox @bind-Value="Model.AfterBundle5" Name="AfterBundle5" Placeholder="" class="w-100" />
+                                    </div>
+                                </td>
+                                <td>
+                                    <RadzenDropDown TValue="string" @bind-Value="Model.AfterVerification" 
+                                                   Data="@VerificationOptions" Name="AfterVerification" 
+                                                   Placeholder="Sélectionner la vérification" class="w-100" />
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Boutons d'action -->
+                <div class="d-flex justify-content-end gap-2 mt-4">
+                    <RadzenButton Text="Annuler" 
+                                 Icon="cancel" 
+                                 ButtonStyle="ButtonStyle.Secondary"
+                                 Click="@GoBack" />
+                    <RadzenButton Text="@(Submitting ? "Enregistrement..." : "Enregistrer")" 
+                                 Icon="@(Submitting ? "hourglass_empty" : "check")" 
+                                 ButtonStyle="ButtonStyle.Success" 
+                                 ButtonType="ButtonType.Submit"
+                                 Disabled="@Submitting" />
+                </div>
+            </RadzenTemplateForm>
+        </div>
+    </div>
+</div>
+
+@code {
+    private TraceabilityForm Model = new();
+    private bool Submitting = false;
+    private string? Error;
+    private string? Success;
+    
+    private List<string> VerificationOptions = new() { "Oui", "Non" };
+    private List<PersonDto> QualityPersons = new(); // Sera chargé depuis la base de données
+    private List<PersonDto> TestPersons = new(); // Techniciens et ingénieurs électriques
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Récupérer l'ID de la déclaration depuis l'URL
+        var uri = Nav.ToAbsoluteUri(Nav.Uri);
+        var query = System.Web.HttpUtility.ParseQueryString(uri.Query);
+        var declarationIdParam = query["declarationId"];
+        
+        if (int.TryParse(declarationIdParam, out var declarationId))
+        {
+            Model.DeclarationId = declarationId;
+            Console.WriteLine($"ID de déclaration récupéré depuis l'URL: {declarationId}");
+        }
+        else
+        {
+            Console.WriteLine("Aucun ID de déclaration trouvé dans l'URL");
+        }
+
+        // Charger les données de qualité et de test depuis la base de données
+        await LoadQualityPersons();
+        await LoadTestPersons();
+        
+        // Initialiser avec des valeurs par défaut
+        Model.BeforeVerification = "Non";
+        Model.AfterVerification = "Non";
+    }
+
+    private async Task LoadQualityPersons()
+    {
+        try
+        {
+            // Charger toutes les personnes depuis l'API
+            var allPersons = await Api.Persons_GetAllAsync();
+            
+            if (allPersons != null && allPersons.Count > 0)
+            {
+                // Filtrer les personnes qui ont le rôle "Qualité"
+                var qualityPersons = allPersons
+                    .Where(p => !string.IsNullOrEmpty(p.Role) && 
+                               p.Role.Equals("Qualité", StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+                
+                QualityPersons = qualityPersons;
+                Console.WriteLine($"DEBUG: {QualityPersons.Count} personnes qualité chargées depuis la BD");
+            }
+            else
+            {
+                QualityPersons = new List<PersonDto>();
+                Console.WriteLine("DEBUG: Aucune personne trouvée dans la BD");
+            }
+        }
+        catch (Exception ex)
+        {
+            Error = $"Erreur lors du chargement des données qualité: {ex.Message}";
+            Console.WriteLine($"DEBUG: Erreur chargement qualité: {ex.Message}");
+            
+            // En cas d'erreur, utiliser une liste vide
+            QualityPersons = new List<PersonDto>();
+        }
+    }
+
+    private async Task LoadTestPersons()
+    {
+        try
+        {
+            // Charger toutes les personnes depuis l'API
+            var allPersons = await Api.Persons_GetAllAsync();
+            if (allPersons != null && allPersons.Count > 0)
+            {
+                // Filtrer les personnes qui ont le rôle "Technicien" ou "Ingénieur électrique"
+                var testPersons = allPersons
+                    .Where(p => !string.IsNullOrEmpty(p.Role) && 
+                               (p.Role.Equals("Technicien", StringComparison.OrdinalIgnoreCase) ||
+                                p.Role.Equals("Ingénieur électrique", StringComparison.OrdinalIgnoreCase)))
+                    .ToList();
+                TestPersons = testPersons;
+                Console.WriteLine($"DEBUG: {TestPersons.Count} personnes test chargées depuis la BD");
+            }
+            else
+            {
+                TestPersons = new List<PersonDto>();
+                Console.WriteLine("DEBUG: Aucune personne trouvée dans la BD");
+            }
+        }
+        catch (Exception ex)
+        {
+            Error = $"Erreur lors du chargement des données test: {ex.Message}";
+            Console.WriteLine($"DEBUG: Erreur chargement test: {ex.Message}");
+            // En cas d'erreur, utiliser une liste vide
+            TestPersons = new List<PersonDto>();
+        }
+    }
+
+    // Méthode helper pour récupérer les valeurs des bundles
+    private string? GetBundleValue(int lineNumber, bool isBefore)
+    {
+        return lineNumber switch
+        {
+            1 => isBefore ? Model.BeforeBundle1 : Model.AfterBundle1,
+            2 => isBefore ? Model.BeforeBundle2 : Model.AfterBundle2,
+            3 => isBefore ? Model.BeforeBundle3 : Model.AfterBundle3,
+            4 => isBefore ? Model.BeforeBundle4 : Model.AfterBundle4,
+            5 => isBefore ? Model.BeforeBundle5 : Model.AfterBundle5,
+            _ => null
+        };
+    }
+
+    private async Task HandleSubmit(TraceabilityForm args)
+    {
+        if (Submitting) return;
+
+        try
+        {
+            Submitting = true;
+            Error = Success = null;
+
+            // === 1. CRÉER L'EN-TÊTE (TraceabilityHeader) ===
+            var headerDto = new CreateTraceabilityHeaderDto
+            {
+                DeclarationId = Model.DeclarationId, // ID de la déclaration récupéré depuis l'URL
+                PersonId = Model.PersonId,
+                TerminalsVerification = Model.BeforeVerification // Envoyer seulement "Oui" ou "Non"
+            };
+
+            // Appeler l'API pour créer l'en-tête
+            var createdHeader = await Api.Traceability_CreateHeaderAsync(headerDto);
+            Console.WriteLine($"DEBUG: Header créé avec l'ID: {createdHeader.Id}");
+
+            // === 2. CRÉER LES DÉTAILS (TraceabilityDetail) - UN PAR LIGNE AVEC AVANT ET APRÈS ===
+            
+            // Créer un détail pour chaque ligne (AVANT ET APRÈS ensemble)
+            for (int i = 1; i <= 5; i++)
+            {
+                var bundleBefore = GetBundleValue(i, true);  // Récupérer la valeur AVANT
+                var bundleAfter = GetBundleValue(i, false);  // Récupérer la valeur APRÈS
+                
+                // Créer le détail seulement si au moins une des deux valeurs existe
+                if (!string.IsNullOrEmpty(bundleBefore) || !string.IsNullOrEmpty(bundleAfter))
+                {
+                    var detailDto = new CreateTraceabilityDetailDto
+                    {
+                        TraceabilityHeaderId = createdHeader.Id,
+                        BundlesBefore = bundleBefore,  // Valeur AVANT de la ligne i
+                        BundlesAfter = bundleAfter     // Valeur APRÈS de la ligne i
+                    };
+
+                    var createdDetailId = await Api.Traceability_AddDetailAsync(createdHeader.Id, detailDto);
+                    Console.WriteLine($"DEBUG: Detail ligne {i} créé avec l'ID: {createdDetailId} (AVANT: {bundleBefore}, APRÈS: {bundleAfter})");
+                }
+            }
+
+            // === 3. CRÉER UN DEUXIÈME HEADER POUR APRÈS (si différent) ===
+            if (Model.AfterVerification != Model.BeforeVerification)
+            {
+                var headerAfterDto = new CreateTraceabilityHeaderDto
+                {
+                    DeclarationId = Model.DeclarationId, // Même déclaration
+                    PersonId = Model.PersonId,
+                    TerminalsVerification = Model.AfterVerification // Vérification APRÈS
+                };
+
+                var createdHeaderAfter = await Api.Traceability_CreateHeaderAsync(headerAfterDto);
+                Console.WriteLine($"DEBUG: Header APRÈS créé avec l'ID: {createdHeaderAfter.Id}");
+
+                // Créer les détails pour le header APRÈS aussi
+                for (int i = 1; i <= 5; i++)
+                {
+                    var bundleBefore = GetBundleValue(i, true);  // Récupérer la valeur AVANT
+                    var bundleAfter = GetBundleValue(i, false);  // Récupérer la valeur APRÈS
+                    
+                    if (!string.IsNullOrEmpty(bundleBefore) || !string.IsNullOrEmpty(bundleAfter))
+                    {
+                        var detailDto = new CreateTraceabilityDetailDto
+                        {
+                            TraceabilityHeaderId = createdHeaderAfter.Id,
+                            BundlesBefore = bundleBefore,
+                            BundlesAfter = bundleAfter
+                        };
+
+                        var createdDetailId = await Api.Traceability_AddDetailAsync(createdHeaderAfter.Id, detailDto);
+                        Console.WriteLine($"DEBUG: Detail header 2 ligne {i} créé avec l'ID: {createdDetailId} (AVANT: {bundleBefore}, APRÈS: {bundleAfter})");
+                    }
+                }
+            }
+
+            Success = "Traçabilité créée avec succès !";
+            
+            // Redirection après un délai vers la page des actions de maintenance
+            await Task.Delay(2000);
+            Nav.NavigateTo("/maintenance-actions?refresh=true");
+        }
+        catch (Exception ex)
+        {
+            Error = $"Erreur lors de la création de la traçabilité: {ex.Message}";
+            Console.WriteLine($"DEBUG: Erreur création traçabilité: {ex.Message}");
+        }
+        finally
+        {
+            Submitting = false;
+        }
+    }
+
+    private void GoBack() => Nav.NavigateTo("/maintenance-actions");
+
+    // Modèle de formulaire pour la traçabilité
+    public class TraceabilityForm
+    {
+        // === CHAMPS D'EN-TÊTE (TraceabilityHeader) ===
+        public int DeclarationId { get; set; } // ID de la déclaration
+        public int PersonId { get; set; } // ID de la personne qualité sélectionnée
+        public int TestPersonId { get; set; } // ID de la personne test (technicien/ingénieur) sélectionnée
+        
+        // === CHAMPS DE DÉTAILS (TraceabilityDetail) ===
+        // Numéros de série des faisceaux - AVANT
+        public string? BeforeBundle1 { get; set; }
+        public string? BeforeBundle2 { get; set; }
+        public string? BeforeBundle3 { get; set; }
+        public string? BeforeBundle4 { get; set; }
+        public string? BeforeBundle5 { get; set; }
+
+        // Numéros de série des faisceaux - APRÈS
+        public string? AfterBundle1 { get; set; }
+        public string? AfterBundle2 { get; set; }
+        public string? AfterBundle3 { get; set; }
+        public string? AfterBundle4 { get; set; }
+        public string? AfterBundle5 { get; set; }
+
+        // Terminals Vérification - AVANT et APRÈS
+        public string? BeforeVerification { get; set; }
+        public string? AfterVerification { get; set; }
+    }
+}

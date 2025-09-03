@@ -1,6 +1,4 @@
 ﻿// Commands/CreateMaintenanceAction/CreateMaintenanceActionCommandHandler.cs
-using Declaration.Application.Features.MaintenanceAction.DTOs;
-using Declaration.Domain.Entities;
 using Declaration.Domain.Interfaces;
 using MediatR;
 using MaintenanceActionEntity = Declaration.Domain.Entities.MaintenanceAction;
@@ -40,6 +38,23 @@ public class CreateMaintenanceActionCommandHandler : IRequestHandler<CreateMaint
                 else throw new Exception("ProbeChanged doit être 'oui' ou 'non'.");
             }
 
+            // Calculer automatiquement la durée totale en minutes
+            double? totalMinutes = null;
+            if (d.RepairTime.HasValue && d.EndTime.HasValue)
+            {
+                var start = d.RepairTime.Value;
+                var end = d.EndTime.Value;
+                
+                // Gérer le passage de minuit
+                if (end < start)
+                {
+                    end = end.Add(TimeSpan.FromDays(1));
+                }
+                
+                var duration = end - start;
+                totalMinutes = duration.TotalMinutes;
+            }
+
             var entity = new MaintenanceActionEntity
             {
                 DeclarationId = d.DeclarationId,
@@ -47,6 +62,7 @@ public class CreateMaintenanceActionCommandHandler : IRequestHandler<CreateMaint
 
                 RepairTime = d.RepairTime,
                 EndTime = d.EndTime,
+                TotalMinutes = totalMinutes,
 
                 TmpNumber = d.TmpNumber,
                 TmpCode = d.TmpCode,

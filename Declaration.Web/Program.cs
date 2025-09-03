@@ -1,0 +1,75 @@
+using Declaration.Web.ApiClient;
+using Declaration.Web.Components;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// Services Blazor Web App (.NET 8/9)
+builder.Services.AddRazorComponents()
+    .AddInteractiveServerComponents();
+
+// Services Radzen
+builder.Services.AddScoped<Radzen.DialogService>();
+builder.Services.AddScoped<Radzen.NotificationService>();
+builder.Services.AddScoped<Radzen.TooltipService>();
+builder.Services.AddScoped<Radzen.ContextMenuService>();
+
+// SignalR (si vous l'utilisez)
+builder.Services.AddSignalR();
+
+// Configuration API
+var apiBase = builder.Configuration["ApiSettings:BaseUrl"] ?? "https://localhost:5241";
+
+// HttpClient avec gestion SSL pour le d�veloppement
+builder.Services.AddHttpClient("Api", c =>
+{
+    c.BaseAddress = new Uri(apiBase);
+    c.Timeout = TimeSpan.FromSeconds(30);
+})
+.ConfigurePrimaryHttpMessageHandler(() =>
+{
+    var handler = new HttpClientHandler();
+    if (builder.Environment.IsDevelopment())
+    {
+        // Ignore les erreurs SSL en d�veloppement
+        handler.ServerCertificateCustomValidationCallback =
+            (message, cert, chain, errors) => true;
+    }
+    return handler;
+});
+
+// Client API g�n�r� par NSwag
+builder.Services.AddScoped<ApiClient>(sp =>
+{
+    var httpClientFactory = sp.GetRequiredService<IHttpClientFactory>();
+    var httpClient = httpClientFactory.CreateClient("Api");
+    return new ApiClient(apiBase, httpClient);
+});
+
+var app = builder.Build();
+
+// Pipeline de d�veloppement
+if (app.Environment.IsDevelopment())
+{
+    app.UseDeveloperExceptionPage();
+}
+else
+{
+    app.UseExceptionHandler("/Error");
+    app.UseHsts();
+}
+
+app.UseHttpsRedirection();
+app.UseStaticFiles();
+app.UseRouting();
+app.UseAntiforgery();
+
+// SignalR Hub (d�commentez si vous l'utilisez)
+// app.MapHub<NotificationHub>("/hubs/notifications");
+
+// Blazor Web App (.NET 8/9)
+app.MapStaticAssets();
+
+app.MapRazorComponents<App>()
+   .AddInteractiveServerRenderMode();
+
+app.Run();

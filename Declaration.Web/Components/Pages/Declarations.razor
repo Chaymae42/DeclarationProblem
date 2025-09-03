@@ -1,0 +1,433 @@
+@page "/declarations"
+@using Radzen
+@using Radzen.Blazor
+@using Declaration.Web.ApiClient
+@inject ApiClient Api
+@inject NavigationManager Nav
+
+<PageTitle>Liste des Déclarations</PageTitle>
+
+<div class="container-fluid">
+    <div class="row mb-3">
+        <div class="col-12 d-flex justify-content-between align-items-center">
+            <h3><i class="bi bi-list-ul me-2"></i> Liste des Déclarations</h3>
+            <button class="btn btn-primary" @onclick="CreateNewDeclaration">
+                <i class="bi bi-plus-circle me-2"></i> Nouvelle Déclaration
+        </button>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(Error))
+    {
+        <div class="alert alert-danger">@Error</div>
+    }
+
+    @if (!string.IsNullOrEmpty(Success))
+    {
+        <div class="alert alert-success">@Success</div>
+    }
+
+    @if (Loading)
+    {
+        <div class="text-center">
+            <div class="spinner-border" role="status">
+                <span class="visually-hidden">Chargement...</span>
+            </div>
+            <p class="mt-2">Chargement des déclarations...</p>
+        </div>
+    }
+    else
+    {
+        <!-- Filtres -->
+        <div class="card shadow-sm mb-4">
+            <div class="card-header">
+                <h6><i class="bi bi-funnel me-2"></i> Filtres</h6>
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-3">
+                        <RadzenLabel Text="Client" />
+                        <RadzenTextBox @bind-Value="ClientFilter" 
+                                      Placeholder="Filtrer par client..."
+                                      Change="@OnClientFilterChanged"
+                                      class="w-100" />
+                    </div>
+                    <div class="col-md-3">
+                        <RadzenLabel Text="Statut de ligne" />
+                        <RadzenDropDown TValue="string?" 
+                                       @bind-Value="StatusFilter" 
+                                       Data="@StatusOptions" 
+                                       TextProperty="Text" 
+                                       ValueProperty="Value"
+                                       Placeholder="Tous les statuts"
+                                       AllowClear="true"
+                                       Change="@OnStatusFilterChanged"
+                                       class="w-100" />
+                    </div>
+                    <div class="col-md-3">
+                        <RadzenLabel Text="Ligne" />
+                        <RadzenTextBox @bind-Value="LineFilter" 
+                                      Placeholder="Filtrer par ligne..."
+                                      Change="@OnLineFilterChanged"
+                                      class="w-100" />
+                    </div>
+                    <div class="col-md-3 d-flex align-items-end">
+                        <RadzenButton Text="Réinitialiser" 
+                                     Icon="refresh" 
+                                     ButtonStyle="ButtonStyle.Secondary"
+                                     Click="@ResetFilters"
+                                     class="w-100" />
+                    </div>
+                </div>
+            </div>
+        </div>
+
+
+
+        <!-- Vue d'ensemble des lignes -->
+        <div class="row">
+            @foreach (var lineStatus in FilteredLineStatuses)
+            {
+                <div class="col-md-6 col-lg-4 mb-4">
+                    <div class="card h-100 @GetLineCardClass(lineStatus.Status)">
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <h6 class="mb-0">
+                                <i class="bi bi-train-front me-2"></i>
+                                @lineStatus.LineName
+                            </h6>
+                            <RadzenBadge BadgeStyle="@GetStatusBadgeStyle(lineStatus.Status)" 
+                                        Text="@GetStatusText(lineStatus.Status)" />
+                        </div>
+                        <div class="card-body">
+                            <div class="mb-3">
+                                <strong>Client:</strong> @lineStatus.Customer
+                            </div>
+                            <div class="mb-3">
+                                <strong>Chef de ligne:</strong> @lineStatus.TeamLeader
+                            </div>
+                            
+                            @if (lineStatus.ActiveDeclaration != null)
+                            {
+                                <div class="alert @GetAlertClass(lineStatus.Status) mb-3">
+                                    <h6 class="alert-heading">
+                                        <i class="bi bi-exclamation-triangle me-2"></i>
+                                        Problème actif
+                                    </h6>
+                                    <p class="mb-1"><strong>Type:</strong> @lineStatus.ActiveDeclaration.ProblemName</p>
+                                    <p class="mb-1"><strong>Déclaré le:</strong> @lineStatus.ActiveDeclaration.DeclarationDate.ToString("dd/MM/yyyy HH:mm")</p>
+                                    <p class="mb-0"><strong>N° TMP:</strong> @(lineStatus.ActiveDeclaration.TmpNumber ?? "N/A")</p>
+                                </div>
+                                        }
+                                        else
+                                        {
+                                <div class="alert alert-success mb-3">
+                                    <i class="bi bi-check-circle me-2"></i>
+                                    <strong>Aucun problème actif</strong>
+                                </div>
+                            }
+                            
+                            <div class="d-flex justify-content-between">
+                                <small class="text-muted">
+                                    Dernière mise à jour: @lineStatus.LastUpdate.ToString("dd/MM HH:mm")
+                                </small>
+                                <div class="btn-group" role="group">
+                                    @if (lineStatus.ActiveDeclaration != null)
+                                    {
+                                        // Bouton Éditer selon le statut
+                                        @if (lineStatus.Status == "0") // Déclaration faite -> Action Maintenance
+                                        {
+                                            <RadzenButton Icon="build" 
+                                                         ButtonStyle="ButtonStyle.Warning" 
+                                                         Size="ButtonSize.Small"
+                                                         Title="Action de Maintenance"
+                                                         Click="@(() => EditDeclaration(lineStatus.ActiveDeclaration.Id, "maintenance"))" />
+                                        }
+                                        else if (lineStatus.Status == "1") // En maintenance -> Traceability
+                                        {
+                                            <RadzenButton Icon="verified" 
+                                                         ButtonStyle="ButtonStyle.Info" 
+                                                         Size="ButtonSize.Small"
+                                                         Title="Créer Traceability"
+                                                         Click="@(() => EditDeclaration(lineStatus.ActiveDeclaration.Id, "traceability"))" />
+                                        }
+                                        // Statut 2 (corrigé) n'a pas de bouton d'édition
+                                    }
+                                    <RadzenButton Icon="plus" 
+                                                 ButtonStyle="ButtonStyle.Primary" 
+                                                 Size="ButtonSize.Small"
+                                                 Title="Nouvelle déclaration"
+                                                 Click="@(() => CreateDeclarationForLine(lineStatus.LineId, lineStatus.LineName))" />
+                                </div>
+                </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+        <!-- Résumé global -->
+        <div class="card shadow-sm mt-4">
+            <div class="card-header">
+                <h6><i class="bi bi-graph-up me-2"></i> Résumé Global</h6>
+            </div>
+            <div class="card-body">
+                <div class="row text-center">
+                    <div class="col-md-3">
+                        <div class="border-end">
+                            <h4 class="text-danger">@LineStatuses.Count(l => l.Status == "0")</h4>
+                            <p class="text-muted">Déclarations faites</p>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="border-end">
+                            <h4 class="text-warning">@LineStatuses.Count(l => l.Status == "1")</h4>
+                            <p class="text-muted">En maintenance</p>
+                        </div>
+                </div>
+                    <div class="col-md-3">
+                        <div class="border-end">
+                            <h4 class="text-success">@LineStatuses.Count(l => l.Status == "2")</h4>
+                            <p class="text-muted">Problèmes corrigés</p>
+                    </div>
+                </div>
+                    <div class="col-md-3">
+                        <h4 class="text-info">@LineStatuses.Count</h4>
+                        <p class="text-muted">Total lignes</p>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+</div>
+
+@code {
+    private bool Loading = true;
+    private string? Error;
+    private string? Success;
+    
+    private List<LineStatusInfo> LineStatuses = new();
+    private List<LineStatusInfo> FilteredLineStatuses = new();
+    
+    // Filtres
+    private string ClientFilter = string.Empty;
+    private string? StatusFilter;
+    private string LineFilter = string.Empty;
+    
+    // Options de statut
+    private List<StatusOption> StatusOptions = new()
+    {
+        new StatusOption { Value = "0", Text = "🔴 Déclaration faite" },
+        new StatusOption { Value = "1", Text = "🟡 En maintenance" },
+        new StatusOption { Value = "2", Text = "🟢 Problème corrigé" }
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadLineStatuses();
+    }
+
+    private async Task LoadLineStatuses()
+    {
+        try
+        {
+            Loading = true;
+            StateHasChanged();
+            
+            // Charger les lignes
+            var lines = await Api.Lines_GetAllAsync();
+            
+            // Charger les déclarations actives
+            var declarations = await Api.Declarations_GetAllAsync();
+            
+            // Créer le statut de chaque ligne
+            LineStatuses = lines?.Select(line => new LineStatusInfo
+            {
+                LineId = line.Id,
+                LineName = line.NameLine ?? $"Ligne {line.Id}",
+                Customer = line.Customer ?? "Client inconnu",
+                TeamLeader = line.TeamLeader ?? "Chef de ligne inconnu",
+                Status = GetLineStatus(line, declarations),
+                ActiveDeclaration = GetActiveDeclaration(line.Id, declarations),
+                LastUpdate = DateTime.Now // À remplacer par la vraie date de mise à jour
+            }).ToList() ?? new();
+            
+            ApplyFilters();
+        }
+        catch (Exception ex)
+        {
+            Error = $"Erreur lors du chargement: {ex.Message}";
+        }
+        finally
+        {
+            Loading = false;
+            StateHasChanged();
+        }
+    }
+
+
+
+    private string GetLineStatus(LineDto line, IEnumerable<DeclarationDto>? declarations)
+    {
+        if (declarations == null) return "2"; // Pas de déclaration = OK
+        
+        var activeDeclaration = declarations.FirstOrDefault(d => 
+            d.LineId == line.Id && !d.IsDisabled);
+        
+        if (activeDeclaration == null) return "2"; // Pas de déclaration active = OK
+        
+        // Vérifier s'il y a une action de maintenance pour cette déclaration
+        var hasMaintenanceAction = CheckIfHasMaintenanceAction(activeDeclaration.Id);
+        
+        if (!hasMaintenanceAction)
+        {
+            return "0"; // Pas d'action de maintenance = Déclaration faite (Rouge)
+        }
+        else
+        {
+            // Vérifier s'il y a une traceability pour cette déclaration
+            var hasTraceability = CheckIfHasTraceability(activeDeclaration.Id);
+            
+            if (!hasTraceability)
+            {
+                return "1"; // Action de maintenance mais pas de traceability = En maintenance (Orange)
+            }
+            else
+            {
+                return "2"; // Traceability créée = Problème corrigé (Vert)
+            }
+        }
+    }
+
+    private DeclarationDto? GetActiveDeclaration(int lineId, IEnumerable<DeclarationDto>? declarations)
+    {
+        if (declarations == null) return null;
+        return declarations.FirstOrDefault(d => d.LineId == lineId && !d.IsDisabled);
+    }
+
+    private void ApplyFilters()
+    {
+        var query = LineStatuses.AsQueryable();
+        
+        if (!string.IsNullOrWhiteSpace(ClientFilter))
+        {
+            query = query.Where(l => 
+                !string.IsNullOrEmpty(l.Customer) && 
+                l.Customer.Contains(ClientFilter, StringComparison.OrdinalIgnoreCase));
+        }
+        
+        if (!string.IsNullOrEmpty(StatusFilter))
+        {
+            query = query.Where(l => l.Status == StatusFilter);
+        }
+        
+        if (!string.IsNullOrWhiteSpace(LineFilter))
+        {
+            query = query.Where(l => 
+                !string.IsNullOrEmpty(l.LineName) && 
+                l.LineName.Contains(LineFilter, StringComparison.OrdinalIgnoreCase));
+        }
+        
+        FilteredLineStatuses = query.ToList();
+    }
+
+    private void OnClientFilterChanged() => ApplyFilters();
+    private void OnStatusFilterChanged() => ApplyFilters();
+    private void OnLineFilterChanged() => ApplyFilters();
+
+    private void ResetFilters()
+    {
+        ClientFilter = string.Empty;
+        StatusFilter = null;
+        LineFilter = string.Empty;
+        ApplyFilters();
+    }
+
+    private void CreateNewDeclaration() => Nav.NavigateTo("/declarations/create");
+
+    private void CreateDeclarationForLine(int lineId, string lineName)
+    {
+        // Navigation vers la création avec pré-remplissage de la ligne
+        Nav.NavigateTo($"/declarations/create?lineId={lineId}&lineName={Uri.EscapeDataString(lineName)}");
+    }
+
+    private void EditDeclaration(int declarationId, string actionType)
+    {
+        if (actionType == "maintenance")
+        {
+            // Navigation vers la page d'action de maintenance
+            Nav.NavigateTo($"/actionmaintenances/create?declarationId={declarationId}");
+        }
+        else if (actionType == "traceability")
+        {
+            // Navigation vers la page de création de traceability
+            Nav.NavigateTo($"/traceability/create?declarationId={declarationId}");
+        }
+    }
+
+    private bool CheckIfHasMaintenanceAction(int declarationId)
+    {
+        // Pour l'instant, on simule - plus tard on pourra vérifier via l'API
+        // TODO: Appeler l'API pour vérifier s'il y a une action de maintenance
+        return false; // Par défaut, pas d'action de maintenance
+    }
+
+    private bool CheckIfHasTraceability(int declarationId)
+    {
+        // Pour l'instant, on simule - plus tard on pourra vérifier via l'API
+        // TODO: Appeler l'API pour vérifier s'il y a une traceability
+        return false; // Par défaut, pas de traceability
+    }
+
+
+
+    private string GetLineCardClass(string status) => status switch
+    {
+        "0" => "border-danger",      // Déclaration faite - Rouge
+        "1" => "border-warning",     // En maintenance - Orange/Jaune
+        "2" => "border-success",     // Problème corrigé - Vert
+        _ => "border-secondary"
+    };
+
+    private BadgeStyle GetStatusBadgeStyle(string status) => status switch
+    {
+        "0" => BadgeStyle.Danger,    // Déclaration faite - Rouge
+        "1" => BadgeStyle.Warning,   // En maintenance - Orange/Jaune
+        "2" => BadgeStyle.Success,   // Problème corrigé - Vert
+        _ => BadgeStyle.Secondary
+    };
+
+    private string GetStatusText(string status) => status switch
+    {
+        "0" => "🔴 Déclaration faite",
+        "1" => "🟡 En maintenance",
+        "2" => "🟢 Problème corrigé",
+        _ => "❓ Inconnu"
+    };
+
+    private string GetAlertClass(string status) => status switch
+    {
+        "0" => "alert-danger",       // Déclaration faite - Rouge
+        "1" => "alert-warning",      // En maintenance - Orange/Jaune
+        "2" => "alert-success",      // Problème corrigé - Vert
+        _ => "alert-info"
+    };
+
+
+
+    public class LineStatusInfo
+    {
+        public int LineId { get; set; }
+        public string LineName { get; set; } = string.Empty;
+        public string Customer { get; set; } = string.Empty;
+        public string TeamLeader { get; set; } = string.Empty;
+        public string Status { get; set; } = string.Empty;
+        public DeclarationDto? ActiveDeclaration { get; set; }
+        public DateTime LastUpdate { get; set; }
+    }
+
+    public class StatusOption
+    {
+        public string Value { get; set; } = string.Empty;
+        public string Text { get; set; } = string.Empty;
+    }
+}
