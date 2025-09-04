@@ -3718,6 +3718,9 @@ namespace Declaration.Web.ApiClient
         [System.Text.Json.Serialization.JsonPropertyName("problemId")]
         public int ProblemId { get; set; }
 
+        [System.Text.Json.Serialization.JsonPropertyName("stationId")]
+        public int? StationId { get; set; }
+
         [System.Text.Json.Serialization.JsonPropertyName("teamLeader")]
         public string TeamLeader { get; set; }
 
@@ -3729,6 +3732,9 @@ namespace Declaration.Web.ApiClient
 
         [System.Text.Json.Serialization.JsonPropertyName("lineName")]
         public string LineName { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("stationName")]
+        public string StationName { get; set; }
 
         [System.Text.Json.Serialization.JsonPropertyName("problem")]
         public string Problem { get; set; }

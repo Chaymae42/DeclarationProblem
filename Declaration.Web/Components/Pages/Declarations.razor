@@ -2,15 +2,25 @@
 @using Radzen
 @using Radzen.Blazor
 @using Declaration.Web.ApiClient
+@using StationDto = Declaration.Web.ApiClient.StationDto
+@using Microsoft.Extensions.Logging
 @inject ApiClient Api
 @inject NavigationManager Nav
+@inject ILogger<Declarations> Logger
 
 <PageTitle>Liste des Déclarations</PageTitle>
 
 <div class="container-fluid">
     <div class="row mb-3">
-        <div class="col-12">
+        <div class="col-10">
             <h3><i class="bi bi-list-ul me-2"></i> Liste des Déclarations</h3>
+        </div>
+        <div class="col-2 text-end">
+            <RadzenButton Text="Actualiser" 
+                         Icon="refresh" 
+                         ButtonStyle="ButtonStyle.Primary"
+                         Size="ButtonSize.Small"
+                         Click="@RefreshData" />
         </div>
     </div>
 
@@ -103,21 +113,69 @@
                                 <strong>Chef de ligne:</strong> @lineStatus.TeamLeader
                             </div>
                             
-                            @if (lineStatus.ActiveDeclaration != null)
+                            @if (lineStatus.ActiveDeclarations.Any())
                             {
                                 <div class="alert @GetAlertClass(lineStatus.Status) mb-3">
-                                    <h6 class="alert-heading">
-                                        <i class="bi bi-exclamation-triangle me-2"></i>
-                                        Problème actif
-                                    </h6>
-                                    <p class="mb-1"><strong>Type:</strong> @lineStatus.ActiveDeclaration.ProblemName</p>
-                                    <p class="mb-1"><strong>Station:</strong> @GetStationName(lineStatus.ActiveDeclaration.StationId)</p>
-                                    <p class="mb-1"><strong>Déclaré le:</strong> @lineStatus.ActiveDeclaration.DeclarationDate.ToString("dd/MM/yyyy HH:mm")</p>
-                                    <p class="mb-0"><strong>N° TMP:</strong> @(lineStatus.ActiveDeclaration.TmpNumber ?? "N/A")</p>
-                                </div>
-                                        }
-                                        else
+                                    <h6 class="alert-heading d-flex justify-content-between align-items-center">
+                                        <span>
+                                            <i class="bi bi-exclamation-triangle me-2"></i>
+                                            Problème actif
+                                            @if (lineStatus.ActiveDeclarations.Count > 1)
+                                            {
+                                                <span class="badge bg-secondary ms-2">@lineStatus.ActiveDeclarations.Count</span>
+                                            }
+                                        </span>
+                                        @if (lineStatus.ActiveDeclarations.Count > 1)
                                         {
+                                            <RadzenButton Text="@(ExpandedLines.Contains(lineStatus.LineId) ? "Voir moins" : "Voir plus")"
+                                                         Icon="@(ExpandedLines.Contains(lineStatus.LineId) ? "expand_less" : "expand_more")"
+                                                         ButtonStyle="ButtonStyle.Light"
+                                                         Size="ButtonSize.ExtraSmall"
+                                                         Click="@(() => ToggleLineExpansion(lineStatus.LineId))" />
+                                        }
+                                    </h6>
+                                    
+                                    <!-- Afficher la première déclaration -->
+                                    @{
+                                        var firstDeclaration = lineStatus.ActiveDeclarations.First();
+                                    }
+                                    <div class="mb-2">
+                                        <h6 class="mb-1">
+                                            Déclaration #@firstDeclaration.Id
+                                            <RadzenBadge BadgeStyle="@GetDeclarationBadgeStyle(firstDeclaration.Status)" 
+                                                        Text="@GetDeclarationStatusText(firstDeclaration.Status)" 
+                                                        class="ms-2" />
+                                        </h6>
+                                        <p class="mb-1"><strong>Type:</strong> @firstDeclaration.ProblemName</p>
+                                        <p class="mb-1"><strong>Station:</strong> @GetStationName(firstDeclaration.StationId)</p>
+                                        <p class="mb-1"><strong>Déclaré le:</strong> @firstDeclaration.DeclarationDate.ToString("dd/MM/yyyy HH:mm")</p>
+                                        <p class="mb-0"><strong>N° TMP:</strong> @(firstDeclaration.TmpNumber ?? "N/A")</p>
+                                    </div>
+
+                                    <!-- Afficher les autres déclarations si étendu -->
+                                    @if (ExpandedLines.Contains(lineStatus.LineId) && lineStatus.ActiveDeclarations.Count > 1)
+                                    {
+                                        <hr class="my-2" />
+                                        @foreach (var declaration in lineStatus.ActiveDeclarations.Skip(1))
+                                        {
+                                            <div class="border-start border-3 border-info ps-3 mb-2">
+                                                <h6 class="mb-1">
+                                                    Déclaration #@declaration.Id
+                                                    <RadzenBadge BadgeStyle="@GetDeclarationBadgeStyle(declaration.Status)" 
+                                                                Text="@GetDeclarationStatusText(declaration.Status)" 
+                                                                class="ms-2" />
+                                                </h6>
+                                                <p class="mb-1"><strong>Type:</strong> @declaration.ProblemName</p>
+                                                <p class="mb-1"><strong>Station:</strong> @GetStationName(declaration.StationId)</p>
+                                                <p class="mb-1"><strong>Déclaré le:</strong> @declaration.DeclarationDate.ToString("dd/MM/yyyy HH:mm")</p>
+                                                <p class="mb-0"><strong>N° TMP:</strong> @(declaration.TmpNumber ?? "N/A")</p>
+                                            </div>
+                                        }
+                                    }
+                                </div>
+                            }
+                            else
+                            {
                                 <div class="alert alert-success mb-3">
                                     <i class="bi bi-check-circle me-2"></i>
                                     <strong>Aucun problème actif</strong>
@@ -137,35 +195,8 @@
             </div>
         </div>
     }
-</div>
-
-                <!-- Résumé global -->
-        <div class="card shadow-sm mt-4">
-            <div class="card-header">
-                <h6><i class="bi bi-graph-up me-2"></i> Résumé Global - Déclarations en Cours</h6>
-            </div>
-            <div class="card-body">
-                <div class="row text-center">
-                    <div class="col-md-4">
-                        <div class="border-end">
-                            <h4 class="text-danger">@LineStatuses.Count(l => l.Status == "0")</h4>
-                            <p class="text-muted">Déclarations faites</p>
-                        </div>
-                    </div>
-                    <div class="col-md-4">
-                        <div class="border-end">
-                            <h4 class="text-warning">@LineStatuses.Count(l => l.Status == "1")</h4>
-                            <p class="text-muted">En maintenance</p>
-                        </div>
-                </div>
-                    <div class="col-md-4">
-                        <h4 class="text-info">@LineStatuses.Count(l => l.Status != "2")</h4>
-                        <p class="text-muted">Total en cours</p>
-                </div>
-            </div>
         </div>
-    </div>
-}
+    }
 </div>
 
 @code {
@@ -175,6 +206,9 @@
     
     private List<LineStatusInfo> LineStatuses = new();
     private List<LineStatusInfo> FilteredLineStatuses = new();
+    private List<DeclarationDto> AllDeclarations = new();
+    private List<StationDto> Stations = new(); // Liste des stations
+    private HashSet<int> ExpandedLines = new(); // Pour suivre quelles lignes sont étendues
     
     // Filtres
     private string ClientFilter = string.Empty;
@@ -199,6 +233,27 @@
         await LoadLineStatuses();
     }
 
+    private async Task RefreshData()
+    {
+        Logger.LogInformation("=== BOUTON ACTUALISER CLIQUÉ ===");
+        await LoadLineStatuses();
+    }
+
+    private void ToggleLineExpansion(int lineId)
+    {
+        if (ExpandedLines.Contains(lineId))
+        {
+            ExpandedLines.Remove(lineId);
+            Logger.LogDebug("Ligne {LineId} réduite", lineId);
+        }
+        else
+        {
+            ExpandedLines.Add(lineId);
+            Logger.LogDebug("Ligne {LineId} étendue", lineId);
+        }
+        StateHasChanged();
+    }
+
     private async Task LoadLineStatuses()
     {
         try
@@ -206,19 +261,45 @@
             Loading = true;
             StateHasChanged();
             
-            // Charger les lignes et déclarations
+            // Charger les lignes, déclarations et stations
             var lines = await Api.Lines_GetAllAsync();
             var declarations = await Api.Declarations_GetAllAsync();
+            var stations = await Api.Station_GetAllAsync();
             
-            // Créer le statut de chaque ligne
+            AllDeclarations = declarations?.ToList() ?? new();
+            Stations = stations?.ToList() ?? new();
+            
+            // Logs pour diagnostic
+            Logger.LogInformation("=== CHARGEMENT DONNÉES ===");
+            Logger.LogInformation("Lignes chargées: {LinesCount}", lines?.Count() ?? 0);
+            Logger.LogInformation("Déclarations chargées: {DeclarationsCount}", AllDeclarations.Count);
+            Logger.LogInformation("Stations chargées: {StationsCount}", Stations.Count);
+            foreach (var station in Stations)
+            {
+                Logger.LogDebug("Station ID: {StationId}, Nom: {StationName}", station.Id, station.Name);
+            }
+            
+            if (AllDeclarations.Any())
+            {
+                Logger.LogDebug("Toutes les déclarations:");
+                
+                foreach (var decl in AllDeclarations)
+                {
+                    Logger.LogDebug("Déclaration {DeclarationId}: Ligne {LineId}, Statut {Status}, Désactivée: {IsDisabled}, Date: {DeclarationDate}", 
+                        decl.Id, decl.LineId, decl.Status, decl.IsDisabled, decl.DeclarationDate);
+                }
+            }
+            
+            // Créer le statut de chaque ligne (pour l'affichage des lignes)
             LineStatuses = lines?.Select(line => new LineStatusInfo
             {
                 LineId = line.Id,
                 LineName = line.NameLine ?? $"Ligne {line.Id}",
                 Customer = line.Customer ?? "Client inconnu",
                 TeamLeader = line.TeamLeader ?? "Chef de ligne inconnu",
-                Status = GetLineStatus(line, declarations),
-                ActiveDeclaration = GetActiveDeclaration(line.Id, declarations),
+                Status = GetLineStatus(line, AllDeclarations),
+                ActiveDeclaration = GetActiveDeclaration(line.Id, AllDeclarations), // Garder pour compatibilité
+                ActiveDeclarations = GetActiveDeclarations(line.Id, AllDeclarations), // Nouvelle liste
                 LastUpdate = DateTime.Now // À remplacer par la vraie date de mise à jour
             }).ToList() ?? new();
             
@@ -272,14 +353,68 @@
     private DeclarationDto? GetActiveDeclaration(int lineId, IEnumerable<DeclarationDto>? declarations)
     {
         if (declarations == null) return null;
+        
+        // Logs pour diagnostic
+        var lineDeclarations = declarations.Where(d => d.LineId == lineId).ToList();
+        Logger.LogDebug("Ligne {LineId}: {DeclarationsCount} déclarations trouvées", lineId, lineDeclarations.Count);
+        
+        foreach (var decl in lineDeclarations)
+        {
+            Logger.LogDebug("Déclaration {DeclarationId}: Statut {Status}, Désactivée: {IsDisabled}", 
+                decl.Id, decl.Status, decl.IsDisabled);
+        }
+        
         // Afficher les déclarations actives (statut 0 et 1) et non désactivées
-        return declarations.FirstOrDefault(d => d.LineId == lineId && !d.IsDisabled && (d.Status == 0 || d.Status == 1));
+        var activeDeclaration = declarations.FirstOrDefault(d => d.LineId == lineId && !d.IsDisabled && (d.Status == 0 || d.Status == 1));
+        
+        if (activeDeclaration != null)
+        {
+            Logger.LogDebug("Déclaration active sélectionnée: {DeclarationId}", activeDeclaration.Id);
+        }
+        else
+        {
+            Logger.LogDebug("Aucune déclaration active trouvée pour la ligne {LineId}", lineId);
+        }
+        
+        return activeDeclaration;
     }
 
-    private string GetStationName(int stationId)
+    private List<DeclarationDto> GetActiveDeclarations(int lineId, IEnumerable<DeclarationDto>? declarations)
     {
-        return $"Station {stationId}";
+        if (declarations == null) return new();
+        
+        // Récupérer TOUTES les déclarations actives (statut 0 et 1) et non désactivées pour cette ligne
+        var activeDeclarations = declarations.Where(d => d.LineId == lineId && !d.IsDisabled && (d.Status == 0 || d.Status == 1)).ToList();
+        
+        Logger.LogDebug("{ActiveDeclarationsCount} déclarations actives trouvées pour la ligne {LineId}", 
+            activeDeclarations.Count, lineId);
+        
+        return activeDeclarations;
     }
+
+    private string GetStationName(int? stationId)
+    {
+        if (!stationId.HasValue) return "Station N/A";
+        
+        var station = Stations.FirstOrDefault(s => s.Id == stationId.Value);
+        return station != null ? station.Name : $"Station {stationId.Value}";
+    }
+
+
+
+    private BadgeStyle GetDeclarationBadgeStyle(int status) => status switch
+    {
+        0 => BadgeStyle.Danger,
+        1 => BadgeStyle.Warning,
+        _ => BadgeStyle.Secondary
+    };
+
+    private string GetDeclarationStatusText(int status) => status switch
+    {
+        0 => "🔴 Déclaration faite",
+        1 => "🟡 En maintenance",
+        _ => "⚪ Inconnu"
+    };
 
 
     private void ApplyFilters()
@@ -384,7 +519,8 @@
         public string Customer { get; set; } = string.Empty;
         public string TeamLeader { get; set; } = string.Empty;
         public string Status { get; set; } = string.Empty;
-        public DeclarationDto? ActiveDeclaration { get; set; }
+        public DeclarationDto? ActiveDeclaration { get; set; } // Garder pour compatibilité
+        public List<DeclarationDto> ActiveDeclarations { get; set; } = new(); // Nouvelle liste
         public DateTime LastUpdate { get; set; }
     }
 
