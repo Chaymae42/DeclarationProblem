@@ -173,9 +173,9 @@
                                         }
                                     }
                                 </div>
-                            }
-                            else
-                            {
+                                        }
+                                        else
+                                        {
                                 <div class="alert alert-success mb-3">
                                     <i class="bi bi-check-circle me-2"></i>
                                     <strong>Aucun problème actif</strong>
@@ -195,9 +195,9 @@
             </div>
         </div>
     }
-        </div>
-    }
 </div>
+    }
+    </div>
 
 @code {
     private bool Loading = true;
@@ -215,11 +215,13 @@
     private string? StatusFilter;
     private string LineFilter = string.Empty;
     
-    // Options de statut (seulement les déclarations en cours)
+    // Options de statut (tous les statuts)
     private List<StatusOption> StatusOptions = new()
     {
         new StatusOption { Value = "0", Text = "🔴 Déclaration faite" },
-        new StatusOption { Value = "1", Text = "🟡 En maintenance" }
+        new StatusOption { Value = "1", Text = "🟡 En maintenance" },
+        new StatusOption { Value = "2", Text = "🟠 En cours de qualité" },
+        new StatusOption { Value = "3", Text = "🟢 Résolution terminée" }
     };
 
     protected override async Task OnInitializedAsync()
@@ -364,8 +366,8 @@
                 decl.Id, decl.Status, decl.IsDisabled);
         }
         
-        // Afficher les déclarations actives (statut 0 et 1) et non désactivées
-        var activeDeclaration = declarations.FirstOrDefault(d => d.LineId == lineId && !d.IsDisabled && (d.Status == 0 || d.Status == 1));
+        // Afficher les déclarations actives (statut 0, 1 et 2) et non désactivées
+        var activeDeclaration = declarations.FirstOrDefault(d => d.LineId == lineId && !d.IsDisabled && (d.Status == 0 || d.Status == 1 || d.Status == 2));
         
         if (activeDeclaration != null)
         {
@@ -383,8 +385,8 @@
     {
         if (declarations == null) return new();
         
-        // Récupérer TOUTES les déclarations actives (statut 0 et 1) et non désactivées pour cette ligne
-        var activeDeclarations = declarations.Where(d => d.LineId == lineId && !d.IsDisabled && (d.Status == 0 || d.Status == 1)).ToList();
+        // Récupérer TOUTES les déclarations actives (statut 0, 1 et 2) et non désactivées pour cette ligne
+        var activeDeclarations = declarations.Where(d => d.LineId == lineId && !d.IsDisabled && (d.Status == 0 || d.Status == 1 || d.Status == 2)).ToList();
         
         Logger.LogDebug("{ActiveDeclarationsCount} déclarations actives trouvées pour la ligne {LineId}", 
             activeDeclarations.Count, lineId);
@@ -421,8 +423,8 @@
     {
         var query = LineStatuses.AsQueryable();
         
-        // Filtrer automatiquement les déclarations résolues (statut "2")
-        query = query.Where(l => l.Status != "2");
+        // Filtrer automatiquement les déclarations résolues (statut "3")
+        query = query.Where(l => l.Status != "3");
         
         if (!string.IsNullOrWhiteSpace(ClientFilter))
         {
@@ -482,7 +484,8 @@
     {
         "0" => "border-danger",      // Déclaration faite - Rouge
         "1" => "border-warning",     // En maintenance - Orange/Jaune
-        "2" => "border-success",     // Problème corrigé - Vert
+        "2" => "border-info",        // En cours de qualité - Bleu
+        "3" => "border-success",     // Résolution terminée - Vert
         _ => "border-secondary"
     };
 
@@ -490,7 +493,8 @@
     {
         "0" => BadgeStyle.Danger,    // Déclaration faite - Rouge
         "1" => BadgeStyle.Warning,   // En maintenance - Orange/Jaune
-        "2" => BadgeStyle.Success,   // Problème corrigé - Vert
+        "2" => BadgeStyle.Info,      // En cours de qualité - Bleu
+        "3" => BadgeStyle.Success,   // Résolution terminée - Vert
         _ => BadgeStyle.Secondary
     };
 
@@ -498,7 +502,8 @@
     {
         "0" => "🔴 Déclaration faite",
         "1" => "🟡 En maintenance",
-        "2" => "🟢 Problème corrigé",
+        "2" => "🟠 En cours de qualité",
+        "3" => "🟢 Résolution terminée",
         _ => "❓ Inconnu"
     };
 
@@ -506,7 +511,8 @@
     {
         "0" => "alert-danger",       // Déclaration faite - Rouge
         "1" => "alert-warning",      // En maintenance - Orange/Jaune
-        "2" => "alert-success",      // Problème corrigé - Vert
+        "2" => "alert-info",         // En cours de qualité - Bleu
+        "3" => "alert-success",      // Résolution terminée - Vert
         _ => "alert-info"
     };
 
