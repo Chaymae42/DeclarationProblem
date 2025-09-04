@@ -4,6 +4,7 @@
 @using Declaration.Web.ApiClient
 @using Declaration.Web.Components
 @using Microsoft.Extensions.Logging
+@using static Microsoft.Extensions.Logging.LoggerExtensions
 @inject ApiClient Api
 @inject NavigationManager Nav
 @inject DialogService DialogService
@@ -281,31 +282,8 @@
         {
             Logger.LogInformation("=== BOUTON ÉDITER CLIQUÉ - DeclarationId: {DeclarationId} ===", declarationId);
             
-            // ---- LOGIN COMMENTÉ POUR TEST ----
-            /*
-            Logger.LogInformation("DialogService null? {IsNull}", DialogService == null);
-            
-            // AJOUTEZ CE LOG AVANT L'OUVERTURE
-            Logger.LogInformation("AVANT ouverture modal...");
-            
-            var result = await DialogService.OpenAsync<MatriculeVerificationModal>(
-                "Vérification d'accès",
-                new Dictionary<string, object>() { { "RequiredRole", "maintenance" } },
-                new DialogOptions() { Width = "400px", ShowClose = true });
-            
-            // AJOUTEZ CE LOG APRÈS L'OUVERTURE
-            Logger.LogInformation("APRÈS modal - Résultat: {Result}",(object) result);
-            
-            if (result as bool? == true)
-            {
-                Logger.LogInformation("Navigation vers actionmaintenances/create pour déclaration {DeclarationId}", declarationId);
-                Nav.NavigateTo($"/actionmaintenances/create?declarationId={declarationId}");
-            }
-            */
-            
-            // ---- NAVIGATION DIRECTE POUR TEST ----
-            Logger.LogInformation("NAVIGATION DIRECTE vers actionmaintenances/create pour déclaration {DeclarationId}", declarationId);
-            Nav.NavigateTo($"/actionmaintenances/create?declarationId={declarationId}");
+            // Rediriger vers l'accueil avec paramètres pour maintenance
+            Nav.NavigateTo($"/?action=maintenance&declarationId={declarationId}");
         }
         catch (Exception ex)
         {
@@ -320,31 +298,8 @@
         {
             Logger.LogInformation("=== BOUTON ÉDITER CLIQUÉ - DeclarationId: {DeclarationId} ===", declarationId);
             
-            // ---- LOGIN COMMENTÉ POUR TEST ----
-            /*
-            Logger.LogInformation("DialogService null? {IsNull}", DialogService == null);
-            
-            // AJOUTEZ CE LOG AVANT L'OUVERTURE
-            Logger.LogInformation("AVANT ouverture modal traçabilité...");
-            
-            var result = await DialogService.OpenAsync<MatriculeVerificationModal>(
-                "Vérification d'accès",
-                new Dictionary<string, object>() { { "RequiredRole", "qualité" } },
-                new DialogOptions() { Width = "400px", ShowClose = true });
-            
-            // AJOUTEZ CE LOG APRÈS L'OUVERTURE
-            Logger.LogInformation("APRÈS modal traçabilité - Résultat: {Result}",(object) result);
-            
-            if (result as bool? == true)
-            {
-                Logger.LogInformation("Navigation vers traceability/create pour déclaration {DeclarationId}", declarationId);
-                Nav.NavigateTo($"/traceability/create?declarationId={declarationId}");
-            }
-            */
-            
-            // ---- NAVIGATION DIRECTE POUR TEST ----
-            Logger.LogInformation("NAVIGATION DIRECTE vers traceability/create pour déclaration {DeclarationId}", declarationId);
-            Nav.NavigateTo($"/traceability/create?declarationId={declarationId}");
+            // Rediriger vers l'accueil avec paramètres pour qualité
+            Nav.NavigateTo($"/?action=qualite&declarationId={declarationId}");
         }
         catch (Exception ex)
         {
