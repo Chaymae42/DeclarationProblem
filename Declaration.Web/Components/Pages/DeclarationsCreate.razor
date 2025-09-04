@@ -659,8 +659,10 @@
             // ---- FIN DE LA CORRECTION ----
             
             Success = $"Déclaration #{createdDeclaration.Id} créée avec succès !";
+            
+            // Rafraîchir la page au lieu de naviguer
             await Task.Delay(1500);
-            Nav.NavigateTo("/declarations");
+            await RefreshPage();
         }
         catch (ArgumentException ex)
         {
@@ -685,7 +687,7 @@
                     Console.WriteLine($"DEBUG: Déclaration créée avec succès - Response: {ex.Response}");
                     Success = "Déclaration créée avec succès !";
                     await Task.Delay(1500);
-                    Nav.NavigateTo("/declarations");
+                    await RefreshPage();
                     return;
                 }
                 catch (Exception parseEx)
@@ -775,6 +777,20 @@
 
 
     private void GoBack() => Nav.NavigateTo("/declarations");
+
+    private async Task RefreshPage()
+    {
+        // Réinitialiser le formulaire
+        declaration = new DeclarationModel();
+        Error = null;
+        Success = null;
+        
+        // Recharger les données
+        await LoadAllData();
+        
+        // Forcer la mise à jour de l'interface
+        StateHasChanged();
+    }
 
     // Modèles de données
              public class DeclarationModel
