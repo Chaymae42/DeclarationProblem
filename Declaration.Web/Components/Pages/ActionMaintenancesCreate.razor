@@ -4,6 +4,7 @@
 @using Declaration.Web.ApiClient
 @inject ApiClient Api
 @inject NavigationManager Nav
+@implements IDisposable
 
 <PageTitle>Créer une Action de Maintenance</PageTitle>
 
@@ -26,6 +27,38 @@
             @Success
         </RadzenAlert>
     }
+
+    <!-- Bouton Commencer -->
+    <div class="card shadow-sm mb-3">
+        <div class="card-body text-center">
+            @if (!MaintenanceStarted)
+            {
+                <RadzenButton Text="Commencer la maintenance" 
+                             Icon="play_circle" 
+                             Click="@StartMaintenance" 
+                             ButtonStyle="ButtonStyle.Success" 
+                             Size="ButtonSize.Large"
+                             class="me-3" />
+                <p class="text-muted mt-2 mb-0">Cliquez sur "Commencer" pour démarrer la maintenance</p>
+            }
+            else
+            {
+                <div class="d-flex justify-content-center align-items-center">
+                    <RadzenButton Text="Arrêter la maintenance" 
+                                 Icon="stop_circle" 
+                                 Click="@StopMaintenance" 
+                                 ButtonStyle="ButtonStyle.Danger" 
+                                 Size="ButtonSize.Large"
+                                 class="me-3" />
+                    <div class="alert alert-info mb-0">
+                        <i class="bi bi-clock me-2"></i>
+                        <strong>Maintenance en cours</strong><br/>
+                        <small>Début: @StartTime.ToString("HH:mm") | Durée: @GetElapsedTime()</small>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
 
     <!-- Formulaire de création -->
     <div class="card shadow-sm">
@@ -173,6 +206,11 @@
     private string TotalDowntimeDisplay = "";
     private List<DefectTypeOption> DefectTypes = new();
     private List<string> YesNoOptions = new() { "Oui", "Non" };
+    
+    // Variables pour le chronomètre de maintenance
+    private bool MaintenanceStarted = false;
+    private DateTime StartTime;
+    private System.Threading.Timer? Timer;
 
     protected override async Task OnInitializedAsync()
     {
@@ -321,8 +359,14 @@
             Submitting = true;
             Error = Success = null;
 
-            // Mettre à jour automatiquement l'heure de fin avec l'heure actuelle lors de l'enregistrement (UTC)
-            var currentTime = DateTime.UtcNow;
+            // Si la maintenance est en cours, l'arrêter automatiquement
+            if (MaintenanceStarted)
+            {
+                StopMaintenance();
+            }
+            
+            // Mettre à jour automatiquement l'heure de fin avec l'heure actuelle lors de l'enregistrement
+            var currentTime = DateTime.Now;
             Model.EndTimeString = $"{currentTime.Hour:D2}:{currentTime.Minute:D2}";
             Console.WriteLine($"Heure de fin mise à jour automatiquement lors de l'enregistrement: {Model.EndTimeString}");
             
@@ -439,6 +483,58 @@
     }
 
     private void GoBack() => Nav.NavigateTo("/maintenance-actions");
+
+    // Méthodes pour le chronomètre de maintenance
+    private void StartMaintenance()
+    {
+        MaintenanceStarted = true;
+        StartTime = DateTime.Now;
+        
+        // Mettre à jour l'heure de réparation dans le formulaire
+        Model.RepairTimeString = StartTime.ToString("HH:mm");
+        
+        // Démarrer le timer pour mettre à jour l'affichage toutes les secondes
+        Timer = new System.Threading.Timer(UpdateTimer, null, 0, 1000);
+        
+        StateHasChanged();
+    }
+
+    private void StopMaintenance()
+    {
+        MaintenanceStarted = false;
+        Timer?.Dispose();
+        Timer = null;
+        
+        // Mettre à jour l'heure de fin dans le formulaire
+        var endTime = DateTime.Now;
+        Model.EndTimeString = endTime.ToString("HH:mm");
+        
+        // Recalculer la durée totale
+        CalculateTotalDowntime();
+        
+        StateHasChanged();
+    }
+
+    private void UpdateTimer(object? state)
+    {
+        InvokeAsync(() =>
+        {
+            StateHasChanged();
+        });
+    }
+
+    private string GetElapsedTime()
+    {
+        if (!MaintenanceStarted) return "00:00:00";
+        
+        var elapsed = DateTime.Now - StartTime;
+        return $"{elapsed.Hours:D2}:{elapsed.Minutes:D2}:{elapsed.Seconds:D2}";
+    }
+
+    public void Dispose()
+    {
+        Timer?.Dispose();
+    }
 
     // Modèle de formulaire simplifié
     public class MaintenanceActionForm
