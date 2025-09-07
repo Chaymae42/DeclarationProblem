@@ -13,26 +13,83 @@
 <PageTitle>Administration</PageTitle>
 
 <div class="container-fluid">
-    <div class="row mb-4">
-        <div class="col-12">
-            <h2><i class="bi bi-gear-fill me-2"></i> Administration</h2>
-            <p class="text-muted">Gestion des données de référence du système</p>
+    @if (!IsLoggedIn)
+    {
+        <!-- Section de login -->
+        <div class="row justify-content-center">
+            <div class="col-md-6">
+                <div class="card shadow">
+                    <div class="card-header text-center">
+                        <h4 class="mb-0">
+                            <i class="bi bi-shield-lock text-warning me-2"></i>
+                            Accès Administration
+                        </h4>
+                    </div>
+                    <div class="card-body">
+                        <div class="text-center mb-4">
+                            <p class="text-muted">Entrez votre matricule pour accéder à l'administration</p>
+                        </div>
+                        
+                        <RadzenTemplateForm TItem="LoginModel" Data="@loginModel" Submit="@HandleLogin">
+                            <div class="mb-3">
+                                <RadzenLabel Text="Matricule *" />
+                                <RadzenTextBox @bind-Value="loginModel.Matricule" 
+                                             Name="Matricule"
+                                             Placeholder="Entrez votre matricule"
+                                             class="w-100"
+                                             autocomplete="off"
+                                             spellcheck="false" />
+                                <RadzenRequiredValidator Component="Matricule" Text="Le matricule est requis" />
+                            </div>
+
+                            <div class="d-grid gap-2">
+                                <RadzenButton Text="Se connecter" 
+                                           ButtonStyle="ButtonStyle.Primary" 
+                                           ButtonType="ButtonType.Submit" 
+                                           class="w-100"
+                                           Disabled="@LoggingIn" />
+                            </div>
+                        </RadzenTemplateForm>
+                    </div>
+                </div>
+            </div>
         </div>
-    </div>
-
-    @if (!string.IsNullOrEmpty(Error))
-    {
-        <RadzenAlert AlertStyle="AlertStyle.Danger" ShowCloseIcon="true" Close="@(() => Error = null)">
-            @Error
-        </RadzenAlert>
     }
-
-    @if (!string.IsNullOrEmpty(Success))
+    else
     {
-        <RadzenAlert AlertStyle="AlertStyle.Success" ShowCloseIcon="true" Close="@(() => Success = null)">
-            @Success
-        </RadzenAlert>
-    }
+        <!-- Contenu de l'administration -->
+        <div class="row mb-4">
+            <div class="col-12 d-flex justify-content-between align-items-center">
+                <div>
+                    <h2><i class="bi bi-gear-fill me-2"></i> Administration</h2>
+                    <p class="text-muted">Gestion des données de référence du système</p>
+                </div>
+                <div class="d-flex align-items-center">
+                    <span class="text-muted me-3">
+                        <i class="bi bi-person-circle me-1"></i>
+                        Connecté en tant que : <strong>@currentUser?.FullName</strong>
+                    </span>
+                    <RadzenButton Text="Déconnexion" 
+                                 Icon="logout" 
+                                 ButtonStyle="ButtonStyle.Light" 
+                                 Click="@Logout" />
+                </div>
+            </div>
+        </div>
+
+        @if (!string.IsNullOrEmpty(Error))
+        {
+            <RadzenAlert AlertStyle="AlertStyle.Danger" ShowCloseIcon="true" Close="@(() => Error = null)">
+                @Error
+            </RadzenAlert>
+        }
+
+        @if (!string.IsNullOrEmpty(Success))
+        {
+            <RadzenAlert AlertStyle="AlertStyle.Success" ShowCloseIcon="true" Close="@(() => Success = null)">
+                @Success
+            </RadzenAlert>
+        }
 
     <!-- Section 1: Gestion des Personnes -->
     <div class="row mb-4">
@@ -77,10 +134,10 @@
                         <div class="col-md-6">
                             <h6>Gestion des Personnes</h6>
                             <div class="d-grid gap-2">
-                                <RadzenButton Text="Afficher la liste" 
+                                <RadzenButton Text="Liste des personnes" 
                                              Icon="list" 
                                              ButtonStyle="ButtonStyle.Info" 
-                                             Click="@ShowPersonListModal" 
+                                             Click="@GoToPersonList" 
                                              class="w-100" />
                             </div>
                         </div>
@@ -102,26 +159,39 @@
                         <div class="col-md-6">
                             <h6>Gestion des Lignes</h6>
                             <div class="d-grid gap-2">
-                                <RadzenButton Text="Afficher la liste" 
+                                <RadzenButton Text="Liste des lignes" 
                                              Icon="list" 
                                              ButtonStyle="ButtonStyle.Info" 
-                                             Click="@ShowLineList" 
-                                             class="w-100" />
-                                <RadzenButton Text="Modifier une ligne" 
-                                             Icon="edit" 
-                                             ButtonStyle="ButtonStyle.Primary" 
-                                             Click="@ShowEditLineModal" 
+                                             Click="@GoToLineList" 
                                              class="w-100" />
                             </div>
                         </div>
                         <div class="col-md-4">
                             <h6>Ajouter une Ligne</h6>
                             <RadzenTemplateForm TItem="LineForm" Data="@newLineForm" Submit="@AddLine">
+                                <RadzenLabel Text="Nom de la ligne *" />
                                 <RadzenTextBox @bind-Value="newLineForm.Name" 
                                              Name="Name" 
                                              Placeholder="Nom de la ligne" 
                                              class="w-100 mb-2" />
                                 <RadzenRequiredValidator Component="Name" Text="Le nom est requis" />
+                                
+                                <RadzenLabel Text="Client *" />
+                                <RadzenTextBox @bind-Value="newLineForm.Customer" 
+                                             Name="Customer" 
+                                             Placeholder="Nom du client" 
+                                             class="w-100 mb-2" />
+                                <RadzenRequiredValidator Component="Customer" Text="Le client est requis" />
+                                
+                                <RadzenLabel Text="Chef de ligne *" />
+                                <RadzenDropDown TValue="int" 
+                                               @bind-Value="newLineForm.TeamLeaderId" 
+                                               Data="@teamLeaders"
+                                               TextProperty="FullName"
+                                               ValueProperty="Id"
+                                               Placeholder="Sélectionner un chef de ligne..."
+                                               class="w-100 mb-2" />
+                                <RadzenRequiredValidator Component="TeamLeaderId" Text="Le chef de ligne est requis" />
                                 
                                 <RadzenButton Text="Ajouter" 
                                              Icon="add" 
@@ -148,15 +218,10 @@
                         <div class="col-md-6">
                             <h6>Gestion des Problèmes</h6>
                             <div class="d-grid gap-2">
-                                <RadzenButton Text="Afficher la liste" 
+                                <RadzenButton Text="Liste des problèmes" 
                                              Icon="list" 
                                              ButtonStyle="ButtonStyle.Info" 
-                                             Click="@ShowProblemList" 
-                                             class="w-100" />
-                                <RadzenButton Text="Modifier un problème" 
-                                             Icon="edit" 
-                                             ButtonStyle="ButtonStyle.Primary" 
-                                             Click="@ShowEditProblemModal" 
+                                             Click="@GoToProblemList" 
                                              class="w-100" />
                             </div>
                         </div>
@@ -194,15 +259,10 @@
                         <div class="col-md-6">
                             <h6>Gestion des Types de Défauts</h6>
                             <div class="d-grid gap-2">
-                                <RadzenButton Text="Afficher la liste" 
+                                <RadzenButton Text="Liste des types de défauts" 
                                              Icon="list" 
                                              ButtonStyle="ButtonStyle.Info" 
-                                             Click="@ShowDefectTypeList" 
-                                             class="w-100" />
-                                <RadzenButton Text="Modifier un type" 
-                                             Icon="edit" 
-                                             ButtonStyle="ButtonStyle.Primary" 
-                                             Click="@ShowEditDefectTypeModal" 
+                                             Click="@GoToDefectTypeList" 
                                              class="w-100" />
                             </div>
                         </div>
@@ -593,58 +653,45 @@
             <div class="card shadow-sm">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <h5><i class="bi bi-tools me-2"></i> Liste des Types de Défauts (@defectTypes.Count)</h5>
-                    <RadzenButton Text="Fermer" 
-                                 Icon="close" 
-                                 ButtonStyle="ButtonStyle.Light" 
-                                 Click="@CloseDefectTypeList" />
+                    <RadzenButton Text="Fermer" Icon="close" ButtonStyle="ButtonStyle.Light" Click="@CloseDefectTypeList" />
                 </div>
                 <div class="card-body">
                     <!-- Zone de recherche -->
                     <div class="mb-3">
-                        <RadzenTextBox @bind-Value="defectTypeSearchText" 
-                                     Placeholder="Rechercher par libellé..." 
-                                     class="w-100" />
+                        <RadzenTextBox @bind-Value="defectTypeSearchText" Placeholder="Rechercher par libellé..." class="w-100" />
                     </div>
-                    
-                    <!-- Liste des types de défauts avec RadzenDataGrid -->
-                    <RadzenDataGrid Data="@FilteredDefectTypes" 
-                                   TItem="DefectTypeDto" 
-                                   AllowPaging="true" 
-                                   AllowSorting="true" 
-                                   PageSize="10"
-                                   class="w-100">
+
+                    <!-- Liste des types de défauts -->
+                    <RadzenDataGrid Data="@FilteredDefectTypes" TItem="DefectTypeDto"
+                                    AllowPaging="true" AllowSorting="true" PageSize="10" class="w-100">
                         <Columns>
                             <RadzenDataGridColumn Property="Id" Title="ID" Width="80px" />
                             <RadzenDataGridColumn Property="Name" Title="Libellé" Width="200px" />
                             <RadzenDataGridColumn Title="Statut" Width="100px">
                                 <Template Context="defectType">
-                                    <RadzenBadge Text="Actif" 
-                                                BadgeStyle="BadgeStyle.Success" />
+                                    <RadzenBadge Text="Actif" BadgeStyle="BadgeStyle.Success" />
                                 </Template>
                             </RadzenDataGridColumn>
                             <RadzenDataGridColumn Title="Actions" Width="150px" TextAlign="TextAlign.Center">
                                 <Template Context="defectType">
-                                    <RadzenButton Icon="edit" 
-                                                Text="Modifier" 
-                                                ButtonStyle="ButtonStyle.Primary" 
-                                                Size="ButtonSize.Small"
-                                                Click="@(() => EditDefectType(defectType))" />
-                                    <RadzenButton Icon="close" 
-                                                Text="Désactiver" 
-                                                ButtonStyle="ButtonStyle.Danger" 
-                                                Size="ButtonSize.Small"
-                                                Click="@(() => ToggleDefectTypeStatus(defectType))" />
+                                    <RadzenButton Icon="edit" Text="Modifier" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
+                                                  Click="@(() => EditDefectType(defectType))" />
+                                    <RadzenButton Icon="close" Text="Désactiver" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small"
+                                                  Click="@(() => ToggleDefectTypeStatus(defectType))" />
                                 </Template>
                             </RadzenDataGridColumn>
                         </Columns>
                     </RadzenDataGrid>
-                </div>
-            </div>
-        </div>
-    </div>
-}
+                </div>  <!-- /.card-body -->
+            </div>      <!-- /.card -->
+        </div>          <!-- /.col-12 -->
+    </div>              <!-- /.row mb-4 -->
+}                       <!-- ferme l'IF showDefectTypeList -->
 
-</div> <!-- Fermeture du container-fluid -->
+}                       <!-- ferme le else de: @if (!IsLoggedIn) { ... } else { ... } -->
+
+</div>                  <!-- ferme .container-fluid -->
+
 
 @code {
     private bool Loading = true;
@@ -656,6 +703,7 @@
     private List<LineDto> lines = new();
     private List<ProblemDto> problems = new();
     private List<DefectTypeDto> defectTypes = new();
+    private List<PersonDto> teamLeaders = new();
 
     // Formulaires
     private PersonForm newPersonForm = new();
@@ -680,6 +728,12 @@
     private string lineSearchText = string.Empty;
     private string problemSearchText = string.Empty;
     private string defectTypeSearchText = string.Empty;
+    
+    // Variables pour le login
+    private bool IsLoggedIn = false;
+    private bool LoggingIn = false;
+    private PersonDto? currentUser;
+    private LoginModel loginModel = new();
 
     // Propriétés filtrées pour la recherche
 
@@ -759,6 +813,13 @@
             lines = (await linesTask).ToList();
             problems = (await problemsTask).ToList();
             defectTypes = (await defectTypesTask).ToList();
+            
+            // Filtrer les team leaders (personnes avec le rôle "Team Leader" ou similaire)
+            teamLeaders = persons.Where(p => 
+                p.Role.Contains("Team Leader", StringComparison.OrdinalIgnoreCase) ||
+                p.Role.Contains("Chef", StringComparison.OrdinalIgnoreCase) ||
+                p.Role.Contains("Superviseur", StringComparison.OrdinalIgnoreCase)
+            ).ToList();
 
             Logger.LogInformation("Données chargées - Personnes: {PersonsCount}, Lignes: {LinesCount}, Problèmes: {ProblemsCount}, Types: {DefectTypesCount}", 
                 persons.Count, lines.Count, problems.Count, defectTypes.Count);
@@ -778,25 +839,90 @@
 
     // === GESTION DE L'AFFICHAGE DE LA LISTE ===
 
-    private async Task ShowPersonListModal()
+    private void GoToPersonList()
+    {
+        Nav.NavigateTo("/person-list");
+    }
+
+    private void GoToLineList()
+    {
+        Nav.NavigateTo("/line-list");
+    }
+
+    private void GoToProblemList()
+    {
+        Nav.NavigateTo("/problem-list");
+    }
+
+    private void GoToDefectTypeList()
+    {
+        Nav.NavigateTo("/defecttype-list");
+    }
+
+    // === GESTION DU LOGIN ===
+    private async Task HandleLogin(LoginModel model)
     {
         try
         {
-            Logger.LogInformation("=== DÉBUT ShowPersonListModal ===");
-            Logger.LogInformation("DialogService est-il null? {IsNull}", DialogService == null);
+            LoggingIn = true;
+            StateHasChanged();
+
+            // Convertir le matricule string en int
+            if (!int.TryParse(model.Matricule, out int matriculeId))
+            {
+                Error = "Le matricule doit être un nombre valide.";
+                return;
+            }
+
+            // Vérifier si la personne existe
+            var person = persons.FirstOrDefault(p => p.Id == matriculeId);
+            if (person == null)
+            {
+                Error = "Matricule non trouvé. Vérifiez votre matricule ou contactez l'administrateur.";
+                return;
+            }
+
+            // Vérifier si la personne a les droits d'administration
+            var hasAdminRights = person.Role.Contains("Admin", StringComparison.OrdinalIgnoreCase) ||
+                                person.Role.Contains("Administrateur", StringComparison.OrdinalIgnoreCase) ||
+                                person.Role.Contains("Manager", StringComparison.OrdinalIgnoreCase);
+
+            if (!hasAdminRights)
+            {
+                Error = "Vous n'avez pas les droits d'accès à l'administration.";
+                return;
+            }
+
+            // Login réussi
+            IsLoggedIn = true;
+            currentUser = person;
+            Error = null;
+            Success = $"Bienvenue {person.FullName} !";
             
-            // Utiliser DialogService pour ouvrir le modal
-            await DialogService.OpenAsync<PersonListModal>("Liste des Personnes",
-                new Dictionary<string, object>(),
-                new DialogOptions() { Width = "90vw", Height = "80vh", Resizable = true, Draggable = true });
-            
-            Logger.LogInformation("=== FIN ShowPersonListModal ===");
+            Logger.LogInformation("Login administration réussi pour {FullName} (Matricule: {Matricule})", person.FullName, matriculeId);
         }
         catch (Exception ex)
         {
-            Logger.LogError(ex, "ERREUR dans ShowPersonListModal: {Message}", ex.Message);
-            Error = $"Erreur lors de l'ouverture de la liste: {ex.Message}";
+            Logger.LogError(ex, "Erreur lors du login administration");
+            Error = "Erreur lors de la connexion. Veuillez réessayer.";
         }
+        finally
+        {
+            LoggingIn = false;
+            StateHasChanged();
+        }
+    }
+
+    private void Logout()
+    {
+        IsLoggedIn = false;
+        currentUser = null;
+        loginModel = new();
+        Error = null;
+        Success = null;
+        StateHasChanged();
+        
+        Logger.LogInformation("Déconnexion administration");
     }
 
 
@@ -1126,11 +1252,15 @@
     {
         try
         {
+            // Récupérer le nom du team leader sélectionné
+            var selectedTeamLeader = teamLeaders.FirstOrDefault(tl => tl.Id == form.TeamLeaderId);
+            var teamLeaderName = selectedTeamLeader?.FullName ?? "";
+
             var dto = new CreateLineDto
             {
                 NameLine = form.Name,
-                TeamLeader = "", // Valeur par défaut
-                Customer = "" // Valeur par défaut
+                TeamLeader = teamLeaderName,
+                Customer = form.Customer
             };
             await Api.Lines_CreateAsync(dto);
             Success = "Ligne ajoutée avec succès !";
@@ -1284,6 +1414,8 @@
     public class LineForm
     {
         public string Name { get; set; } = string.Empty;
+        public string Customer { get; set; } = string.Empty;
+        public int TeamLeaderId { get; set; }
     }
 
     public class ProblemForm
@@ -1320,5 +1452,10 @@
     {
         public int SelectedDefectTypeId { get; set; }
         public string Name { get; set; } = string.Empty;
+    }
+
+    public class LoginModel
+    {
+        public string Matricule { get; set; } = string.Empty;
     }
 }

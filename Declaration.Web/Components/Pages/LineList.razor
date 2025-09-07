@@ -1,0 +1,338 @@
+@page "/line-list"
+@using Radzen
+@using Radzen.Blazor
+@using Declaration.Web.ApiClient
+@using Microsoft.Extensions.Logging
+@inject ApiClient Api
+@inject NavigationManager Nav
+@inject DialogService DialogService
+@inject ILogger<LineList> Logger
+
+<PageTitle>Liste des Lignes</PageTitle>
+
+<div class="container-fluid">
+    <div class="row mb-3">
+        <div class="col-12 d-flex justify-content-between align-items-center">
+            <h3><i class="bi bi-diagram-3 me-2"></i> Liste des Lignes</h3>
+            <RadzenButton Text="Retour à l'administration" 
+                         Icon="arrow_back" 
+                         Click="@GoBack" 
+                         ButtonStyle="ButtonStyle.Secondary" />
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(Error))
+    {
+        <RadzenAlert AlertStyle="AlertStyle.Danger" ShowCloseIcon="true" Close="@(() => Error = null)">
+            @Error
+        </RadzenAlert>
+    }
+
+    @if (!string.IsNullOrEmpty(Success))
+    {
+        <RadzenAlert AlertStyle="AlertStyle.Success" ShowCloseIcon="true" Close="@(() => Success = null)">
+            @Success
+        </RadzenAlert>
+    }
+
+    @if (Loading)
+    {
+        <div class="text-center">
+            <div class="spinner-border" role="status">
+                <span class="visually-hidden">Chargement...</span>
+            </div>
+            <p class="mt-2">Chargement des lignes...</p>
+        </div>
+    }
+    else
+    {
+        <!-- Tableau des lignes -->
+        <div class="card shadow-sm">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h6><i class="bi bi-table me-2"></i> Lignes (@lines.Count)</h6>
+                <div class="d-flex align-items-center">
+                    <RadzenTextBox @bind-Value="searchText" 
+                                 Placeholder="Rechercher une ligne..." 
+                                 class="me-2" 
+                                 style="width: 250px;" />
+                    <RadzenButton Icon="search" 
+                                 ButtonStyle="ButtonStyle.Light" 
+                                 Click="@SearchLines" />
+                </div>
+            </div>
+            <div class="card-body">
+                @if (FilteredLines.Any())
+                {
+                    <RadzenDataGrid Data="@FilteredLines" 
+                                   TItem="LineDto" 
+                                   AllowPaging="true" 
+                                   AllowSorting="true" 
+                                   PageSize="10"
+                                   class="w-100">
+                        <Columns>
+                            <RadzenDataGridColumn Property="Id" Title="ID" Width="80px" />
+                            <RadzenDataGridColumn Property="NameLine" Title="Nom de la ligne" Width="200px" />
+                            <RadzenDataGridColumn Property="Customer" Title="Client" Width="150px" />
+                            <RadzenDataGridColumn Property="TeamLeader" Title="Chef de ligne" Width="150px" />
+                            <RadzenDataGridColumn Title="Modifier" Width="100px" TextAlign="TextAlign.Center">
+                                <Template Context="line">
+                                    <RadzenButton Icon="edit" 
+                                                 ButtonStyle="ButtonStyle.Info" 
+                                                 Size="ButtonSize.Small"
+                                                 Click="@(() => EditLine(line))"
+                                                 Title="Modifier" />
+                                </Template>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn Title="Désactiver" Width="120px" TextAlign="TextAlign.Center">
+                                <Template Context="line">
+                                    <RadzenButton Text="Désactiver" 
+                                                 Icon="person" 
+                                                 ButtonStyle="ButtonStyle.Danger" 
+                                                 Size="ButtonSize.Medium"
+                                                 Click="@(() => DisableLine(line))"
+                                                 Title="Désactiver" />
+                                </Template>
+                            </RadzenDataGridColumn>
+                        </Columns>
+                    </RadzenDataGrid>
+                }
+                else
+                {
+                    <div class="text-center text-muted py-5">
+                        <i class="bi bi-diagram-3 display-4"></i>
+                        <p class="mt-3">Aucune ligne trouvée.</p>
+                        <p class="text-muted">Utilisez la page Administration pour ajouter des lignes.</p>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+</div>
+
+<!-- Popup de modification des lignes -->
+@if (showEditModal)
+{
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5><i class="bi bi-diagram-3 me-2"></i> Modifier la ligne</h5>
+                    <RadzenButton Text="Fermer" 
+                                 Icon="close" 
+                                 ButtonStyle="ButtonStyle.Light" 
+                                 Click="@CloseEditModal" />
+                </div>
+                <div class="card-body">
+                    <RadzenTemplateForm TItem="EditLineForm" Data="@editForm" Submit="@UpdateLine">
+                        <div class="mb-3">
+                            <RadzenLabel Text="Nom de la ligne *" />
+                            <RadzenTextBox @bind-Value="editForm.NameLine" 
+                                         Name="NameLine" 
+                                         class="w-100" />
+                            <RadzenRequiredValidator Component="NameLine" Text="Le nom de la ligne est requis" />
+                        </div>
+                        
+                        <div class="mb-3">
+                            <RadzenLabel Text="Client *" />
+                            <RadzenTextBox @bind-Value="editForm.Customer" 
+                                         Name="Customer" 
+                                         class="w-100" />
+                            <RadzenRequiredValidator Component="Customer" Text="Le client est requis" />
+                        </div>
+                        
+                        <div class="mb-3">
+                            <RadzenLabel Text="Chef de ligne *" />
+                            <RadzenDropDown TValue="int" 
+                                           @bind-Value="editForm.TeamLeaderId" 
+                                           Data="@teamLeaders"
+                                           TextProperty="FullName"
+                                           ValueProperty="Id"
+                                           Placeholder="Sélectionner un chef de ligne..."
+                                           class="w-100" />
+                            <RadzenRequiredValidator Component="TeamLeaderId" Text="Le chef de ligne est requis" />
+                        </div>
+                        
+                        <div class="d-flex gap-2">
+                            <RadzenButton Text="Mettre à jour" 
+                                         Icon="save" 
+                                         ButtonStyle="ButtonStyle.Success" 
+                                         ButtonType="ButtonType.Submit" 
+                                         class="flex-fill" />
+                            <RadzenButton Text="Annuler" 
+                                         Icon="cancel" 
+                                         ButtonStyle="ButtonStyle.Light" 
+                                         Click="@CloseEditModal" 
+                                         class="flex-fill" />
+                        </div>
+                    </RadzenTemplateForm>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private bool Loading = true;
+    private string? Error;
+    private string? Success;
+    private string searchText = string.Empty;
+    
+    private List<LineDto> lines = new();
+    private List<LineDto> FilteredLines = new();
+    private List<PersonDto> teamLeaders = new();
+    
+    // Variables pour le popup d'édition
+    private bool showEditModal = false;
+    private LineDto? selectedLine;
+    private EditLineForm editForm = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadLines();
+    }
+
+    private async Task LoadLines()
+    {
+        try
+        {
+            Loading = true;
+            StateHasChanged();
+            
+            // Charger les lignes et les personnes en parallèle
+            var linesTask = Api.Lines_GetAllAsync();
+            var personsTask = Api.Persons_GetAllAsync();
+            
+            await Task.WhenAll(linesTask, personsTask);
+            
+            lines = (await linesTask).ToList();
+            var persons = (await personsTask).ToList();
+            
+            // Filtrer les team leaders
+            teamLeaders = persons.Where(p => 
+                p.Role.Contains("Team Leader", StringComparison.OrdinalIgnoreCase) ||
+                p.Role.Contains("Chef", StringComparison.OrdinalIgnoreCase) ||
+                p.Role.Contains("Superviseur", StringComparison.OrdinalIgnoreCase)
+            ).ToList();
+            
+            FilteredLines = lines.ToList();
+            
+            Logger.LogInformation("Lignes chargées: {Count}, Team Leaders: {TeamLeadersCount}", lines.Count, teamLeaders.Count);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Erreur lors du chargement des lignes");
+            Error = "Erreur lors du chargement des lignes.";
+        }
+        finally
+        {
+            Loading = false;
+            StateHasChanged();
+        }
+    }
+
+    private void SearchLines()
+    {
+        if (string.IsNullOrWhiteSpace(searchText))
+        {
+            FilteredLines = lines.ToList();
+        }
+        else
+        {
+            FilteredLines = lines.Where(l => 
+                l.NameLine.Contains(searchText, StringComparison.OrdinalIgnoreCase) ||
+                l.Id.ToString().Contains(searchText, StringComparison.OrdinalIgnoreCase)
+            ).ToList();
+        }
+        StateHasChanged();
+    }
+
+    private void EditLine(LineDto line)
+    {
+        showEditModal = true;
+        selectedLine = line;
+        
+        // Trouver le team leader correspondant
+        var teamLeader = teamLeaders.FirstOrDefault(tl => tl.FullName == line.TeamLeader);
+        
+        editForm = new EditLineForm
+        {
+            NameLine = line.NameLine,
+            Customer = line.Customer,
+            TeamLeaderId = teamLeader?.Id ?? 0
+        };
+        StateHasChanged();
+    }
+
+    private async Task DisableLine(LineDto line)
+    {
+        try
+        {
+            var confirmed = await DialogService.Confirm($"Êtes-vous sûr de vouloir désactiver {line.NameLine} ?", 
+                "Confirmer la désactivation", 
+                new ConfirmOptions() { OkButtonText = "Oui", CancelButtonText = "Non" });
+            
+            if (confirmed == true)
+            {
+                await Api.Lines_DisableAsync(line.Id);
+                await LoadLines();
+                Success = "Ligne désactivée avec succès !";
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Erreur lors de la désactivation de la ligne");
+            Error = "Erreur lors de la désactivation de la ligne.";
+        }
+    }
+
+    private void GoBack() => Nav.NavigateTo("/administration");
+
+    private void CloseEditModal()
+    {
+        showEditModal = false;
+        selectedLine = null;
+        editForm = new();
+        StateHasChanged();
+    }
+
+    private async Task UpdateLine(EditLineForm form)
+    {
+        try
+        {
+            if (selectedLine == null) return;
+
+            // Récupérer le nom du team leader sélectionné
+            var selectedTeamLeader = teamLeaders.FirstOrDefault(tl => tl.Id == form.TeamLeaderId);
+            var teamLeaderName = selectedTeamLeader?.FullName ?? "";
+
+            var dto = new LineDto
+            {
+                Id = selectedLine.Id,
+                NameLine = form.NameLine,
+                Customer = form.Customer,
+                TeamLeader = teamLeaderName
+            };
+
+            await Api.Lines_UpdateAsync(selectedLine.Id, dto);
+            
+            showEditModal = false;
+            selectedLine = null;
+            editForm = new();
+            
+            await LoadLines();
+            Success = "Ligne modifiée avec succès !";
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Erreur lors de la modification de la ligne");
+            Error = "Erreur lors de la modification de la ligne.";
+        }
+    }
+
+    public class EditLineForm
+    {
+        public string NameLine { get; set; } = string.Empty;
+        public string Customer { get; set; } = string.Empty;
+        public int TeamLeaderId { get; set; }
+    }
+}
