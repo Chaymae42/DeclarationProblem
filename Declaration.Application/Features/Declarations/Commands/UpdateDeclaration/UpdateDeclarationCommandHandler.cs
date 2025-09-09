@@ -30,6 +30,7 @@ public class UpdateDeclarationCommandHandler : IRequestHandler<UpdateDeclaration
     public async Task<bool> Handle(UpdateDeclarationCommand request, CancellationToken ct)
     {
         var d = request.Dto;
+        var status = request.Status;
 
         var entity = await _declarations.GetByIdAsync(d.Id, ct);
         if (entity is null) return false;
@@ -50,6 +51,9 @@ public class UpdateDeclarationCommandHandler : IRequestHandler<UpdateDeclaration
         entity.ProblemId = problem.Id;
         entity.StartDowntime = d.StartDowntime; // TimeOnly direct (mappé 'time' en BDD)
         entity.TMPNumber = d.TMPNumber;
+        
+        // ✅ METTRE À JOUR LE STATUT DANS LA BASE DE DONNÉES
+        entity.Status = status;
 
         // Snapshots (si tu changes de ligne/problème, on met à jour les copies)
         entity.TeamLeader = line.TeamLeader;

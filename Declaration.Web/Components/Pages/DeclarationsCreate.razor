@@ -6,6 +6,7 @@
 @using System.Text.Json
 @inject ApiClient Api
 @inject NavigationManager Nav
+@inject ILogger<DeclarationsCreate> Logger
 
 <PageTitle>Nouvelle Déclaration</PageTitle>
 
@@ -54,7 +55,7 @@
 
             <div class="row mb-3">
                 <div class="col-md-3">
-                    <RadzenLabel Text="Client *" />
+                    <RadzenLabel Text="Projet *" />
                     <RadzenDropDown Name="ClientId"
                                    TValue="int"
                                    @bind-Value="@declaration.ClientId"
@@ -62,9 +63,9 @@
                                    TextProperty="Name"
                                    ValueProperty="Id"
                                    AllowFiltering="true"
-                                   Placeholder="Sélectionner un client..."
+                                   Placeholder="Sélectionner un projet..."
                                    class="w-100" />
-                    <RadzenCompareValidator Component="ClientId" Value="0" Operator="CompareOperator.NotEqual" Text="Le client est requis" Popup="true" />
+                    <RadzenCompareValidator Component="ClientId" Value="0" Operator="CompareOperator.NotEqual" Text="Le projet est requis" Popup="true" />
                 </div>
                 <div class="col-md-3">
                     <RadzenLabel Text="Chef de ligne *" />
@@ -231,7 +232,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        Console.WriteLine("DEBUG: OnInitializedAsync - Début");
+        Logger.LogInformation("DEBUG: OnInitializedAsync - Début");
         await LoadAllData();
     }
 
@@ -243,7 +244,7 @@
 
     private async Task LoadAllData()
     {
-        Console.WriteLine("DEBUG: LoadAllData - Début");
+        Logger.LogInformation("DEBUG: LoadAllData - Début");
         
                  // Réinitialiser les champs de sélection pour éviter d'afficher d'anciennes valeurs
          declaration.ClientId = 0;
@@ -286,7 +287,7 @@
             
             // Charger depuis l'API - utiliser les lignes existantes pour extraire les clients
             var linesResult = await Api.Lines_GetAllAsync();
-            Console.WriteLine($"DEBUG: API retourne {linesResult?.Count ?? 0} lignes");
+            Logger.LogInformation("DEBUG: API retourne {Count} lignes", linesResult?.Count ?? 0);
             
             if (linesResult != null && linesResult.Count > 0)
             {
@@ -310,7 +311,7 @@
                     new ClientModel { Id = 2, Name = "PSA" },
                     new ClientModel { Id = 3, Name = "Volkswagen" }
                 };
-                Console.WriteLine("DEBUG: Aucune ligne trouvée, utilisation de données de test");
+                Logger.LogWarning("DEBUG: Aucune ligne trouvée, utilisation de données de test");
             }
             
             Console.WriteLine($"DEBUG: Total clients: {clients.Count}");
@@ -340,7 +341,7 @@
             
             // Charger les lignes depuis l'API pour extraire les chefs de ligne
             var linesResult = await Api.Lines_GetAllAsync();
-            Console.WriteLine($"DEBUG: API retourne {linesResult?.Count ?? 0} lignes");
+            Logger.LogInformation("DEBUG: API retourne {Count} lignes", linesResult?.Count ?? 0);
             
             if (linesResult != null && linesResult.Count > 0)
             {
@@ -369,7 +370,7 @@
                     new ChefDeLigneModel { Id = 2, Name = "Sophie Martin - Chef Ligne 2" },
                     new ChefDeLigneModel { Id = 3, Name = "Pierre Durand - Chef Ligne 3" }
                 };
-                Console.WriteLine("DEBUG: Aucune ligne trouvée, utilisation de données de test");
+                Logger.LogWarning("DEBUG: Aucune ligne trouvée, utilisation de données de test");
             }
             
             Console.WriteLine($"DEBUG: Total chefs de ligne: {chefsDeLigne.Count}");
@@ -399,7 +400,7 @@
             
             // Charger depuis l'API - utiliser les vraies lignes de la base de données
             var linesResult = await Api.Lines_GetAllAsync();
-            Console.WriteLine($"DEBUG: API retourne {linesResult?.Count ?? 0} lignes");
+            Logger.LogInformation("DEBUG: API retourne {Count} lignes", linesResult?.Count ?? 0);
             
             if (linesResult != null && linesResult.Count > 0)
             {
@@ -594,7 +595,7 @@
             // Validation
             if (declaration.ClientId == 0)
             {
-                Error = "Veuillez sélectionner un client";
+                Error = "Veuillez sélectionner un projet";
                 return;
             }
             if (declaration.LigneId == 0)

@@ -79,7 +79,7 @@ namespace Declaration.Infrastructure.Migrations
                     b.Property<int>("Status")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int")
-                        .HasDefaultValue(1);
+                        .HasDefaultValue(0);
 
                     b.Property<string>("TMPNumber")
                         .HasColumnType("nvarchar(max)");

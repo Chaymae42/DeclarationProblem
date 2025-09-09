@@ -4,4 +4,4 @@ using MediatR;
 
 namespace Declaration.Application.Features.Declarations.Commands.UpdateDeclaration;
 
-public record UpdateDeclarationCommand(UpdateDeclarationDto Dto) : IRequest<bool>;
+public record UpdateDeclarationCommand(UpdateDeclarationDto Dto, int Status) : IRequest<bool>;

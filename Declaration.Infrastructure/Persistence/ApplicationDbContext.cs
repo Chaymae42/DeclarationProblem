@@ -36,7 +36,6 @@ public class ApplicationDbContext : DbContext
         base.OnModelCreating(modelBuilder);
         modelBuilder.Entity<DeclarationEntity>()
                     .Property(d => d.Status)
-                    .HasDefaultValue(1);
-
+                    .HasDefaultValue(0);
     }
 }

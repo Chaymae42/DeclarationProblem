@@ -114,18 +114,21 @@ public class CreateDeclarationCommandHandler : IRequestHandler<CreateDeclaration
             TMPNumber = d.TmpNumber,        // Utiliser TmpNumber du DTO
             // DeclarationDate est automatiquement définie par le constructeur
 
+            // ✅ FORCER LE STATUT À 0 (DÉCLARATION FAITE) - Ignorer la valeur par défaut de la DB
+            Status = 0,
+
             // snapshots automatiques
             TeamLeader = line.TeamLeader,     // <- signature chef de ligne depuis Line
             ProblemName = problem.NameProb     // <- libellé du problème
 
         };
         
-        _logger.LogInformation("📝 HANDLER: Entité créée - PersonId: {PersonId}, LineId: {LineId}, ProblemId: {ProblemId}, TeamLeader: {TeamLeader}, ProblemName: {ProblemName}", 
-            entity.PersonId, entity.LineId, entity.ProblemId, entity.TeamLeader, entity.ProblemName);
+        _logger.LogInformation("📝 HANDLER: Entité créée - PersonId: {PersonId}, LineId: {LineId}, ProblemId: {ProblemId}, Status: {Status}, TeamLeader: {TeamLeader}, ProblemName: {ProblemName}", 
+            entity.PersonId, entity.LineId, entity.ProblemId, entity.Status, entity.TeamLeader, entity.ProblemName);
 
         _logger.LogInformation("💾 HANDLER: Sauvegarde de l'entité en base de données...");
         await _declarations.AddAsync(entity, ct);
-        _logger.LogInformation("✅ HANDLER: Entité sauvegardée avec succès - ID généré: {Id}", entity.Id);
+        _logger.LogInformation("✅ HANDLER: Entité sauvegardée avec succès - ID généré: {Id}, Status après sauvegarde: {Status}", entity.Id, entity.Status);
 
 
         if (entity.Id > 0)

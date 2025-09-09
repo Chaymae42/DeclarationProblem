@@ -38,9 +38,9 @@ public class CreateMaintenanceActionCommandHandler : IRequestHandler<CreateMaint
                 else throw new Exception("ProbeChanged doit être 'oui' ou 'non'.");
             }
 
-            // Calculer automatiquement la durée totale en minutes
-            double? totalMinutes = null;
-            if (d.RepairTime.HasValue && d.EndTime.HasValue)
+            // Utiliser TotalMinutes du DTO ou calculer automatiquement si pas fourni
+            double? totalMinutes = d.TotalMinutes;
+            if (!totalMinutes.HasValue && d.RepairTime.HasValue && d.EndTime.HasValue)
             {
                 var start = d.RepairTime.Value;
                 var end = d.EndTime.Value;

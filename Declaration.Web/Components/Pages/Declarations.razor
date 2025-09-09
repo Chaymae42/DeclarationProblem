@@ -53,9 +53,9 @@
             <div class="card-body">
                 <div class="row g-3">
                     <div class="col-md-3">
-                        <RadzenLabel Text="Client" />
+                        <RadzenLabel Text="Projet" />
                         <RadzenTextBox @bind-Value="ClientFilter" 
-                                      Placeholder="Filtrer par client..."
+                                      Placeholder="Filtrer par projet..."
                                       Change="@OnClientFilterChanged"
                                       class="w-100" />
                     </div>
@@ -107,7 +107,7 @@
                         </div>
                         <div class="card-body">
                             <div class="mb-3">
-                                <strong>Client:</strong> @lineStatus.Customer
+                                <strong>Projet:</strong> @lineStatus.Customer
                             </div>
                             <div class="mb-3">
                                 <strong>Chef de ligne:</strong> @lineStatus.TeamLeader
@@ -219,7 +219,7 @@
     private List<StatusOption> StatusOptions = new()
     {
         new StatusOption { Value = "0", Text = "🔴 Déclaration faite" },
-        new StatusOption { Value = "1", Text = "🟡 En maintenance" },
+        new StatusOption { Value = "1", Text = "🔵 En maintenance" },
         new StatusOption { Value = "2", Text = "🟠 En cours de qualité" },
         new StatusOption { Value = "3", Text = "🟢 Résolution terminée" }
     };
@@ -297,7 +297,7 @@
             {
                 LineId = line.Id,
                 LineName = line.NameLine ?? $"Ligne {line.Id}",
-                Customer = line.Customer ?? "Client inconnu",
+                Customer = line.Customer ?? "Projet inconnu",
                 TeamLeader = line.TeamLeader ?? "Chef de ligne inconnu",
                 Status = GetLineStatus(line, AllDeclarations),
                 ActiveDeclaration = GetActiveDeclaration(line.Id, AllDeclarations), // Garder pour compatibilité
@@ -338,17 +338,8 @@
         }
         else
         {
-            // Vérifier s'il y a une traceability pour cette déclaration
-            var hasTraceability = CheckIfHasTraceability(activeDeclaration.Id);
-            
-            if (!hasTraceability)
-            {
-                return "1"; // Action de maintenance mais pas de traceability = En maintenance (Orange)
-            }
-            else
-            {
-                return "2"; // Traceability créée = Problème corrigé (Vert)
-            }
+            // ✅ UTILISER LE STATUT RÉEL DE LA BASE DE DONNÉES
+            return activeDeclaration.Status.ToString();
         }
     }
 
@@ -414,7 +405,7 @@
     private string GetDeclarationStatusText(int status) => status switch
     {
         0 => "🔴 Déclaration faite",
-        1 => "🟡 En maintenance",
+        1 => "🔵 En maintenance",
         _ => "⚪ Inconnu"
     };
 
@@ -483,8 +474,8 @@
     private string GetLineCardClass(string status) => status switch
     {
         "0" => "border-danger",      // Déclaration faite - Rouge
-        "1" => "border-warning",     // En maintenance - Orange/Jaune
-        "2" => "border-info",        // En cours de qualité - Bleu
+        "1" => "border-info",        // En maintenance - Bleu
+        "2" => "border-warning",     // En cours de qualité - Orange
         "3" => "border-success",     // Résolution terminée - Vert
         _ => "border-secondary"
     };
@@ -492,8 +483,8 @@
     private BadgeStyle GetStatusBadgeStyle(string status) => status switch
     {
         "0" => BadgeStyle.Danger,    // Déclaration faite - Rouge
-        "1" => BadgeStyle.Warning,   // En maintenance - Orange/Jaune
-        "2" => BadgeStyle.Info,      // En cours de qualité - Bleu
+        "1" => BadgeStyle.Info,      // En maintenance - Bleu
+        "2" => BadgeStyle.Warning,   // En cours de qualité - Orange
         "3" => BadgeStyle.Success,   // Résolution terminée - Vert
         _ => BadgeStyle.Secondary
     };
@@ -501,7 +492,7 @@
     private string GetStatusText(string status) => status switch
     {
         "0" => "🔴 Déclaration faite",
-        "1" => "🟡 En maintenance",
+        "1" => "🔵 En maintenance",
         "2" => "🟠 En cours de qualité",
         "3" => "🟢 Résolution terminée",
         _ => "❓ Inconnu"
@@ -510,8 +501,8 @@
     private string GetAlertClass(string status) => status switch
     {
         "0" => "alert-danger",       // Déclaration faite - Rouge
-        "1" => "alert-warning",      // En maintenance - Orange/Jaune
-        "2" => "alert-info",         // En cours de qualité - Bleu
+        "1" => "alert-info",         // En maintenance - Bleu
+        "2" => "alert-warning",      // En cours de qualité - Orange
         "3" => "alert-success",      // Résolution terminée - Vert
         _ => "alert-info"
     };

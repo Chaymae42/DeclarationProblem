@@ -135,7 +135,49 @@
 
     }
 
+    <!-- Modal de vérification matricule inline -->
+    @if (showMatriculeModal)
+    {
+        <div class="modal fade show" style="display: block; background-color: rgba(0,0,0,0.5);" tabindex="-1">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">
+                            <i class="bi bi-shield-lock text-warning me-2"></i>
+                            Vérification d'accès - @(currentAccessType == "maintenance" ? "Maintenance" : "Traçabilité")
+                        </h5>
+                        <button type="button" class="btn-close" @onclick="CloseModal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="text-muted">Entrez votre matricule pour continuer</p>
+                        
+                        <div class="mb-3">
+                            <label class="form-label">Matricule *</label>
+                            <input type="text" 
+                                   class="form-control" 
+                                   @bind="matriculeToVerify"
+                                   placeholder="Entrez votre matricule"
+                                   autocomplete="off"
+                                   spellcheck="false" />
+                        </div>
 
+                        @if (!string.IsNullOrEmpty(matriculeError))
+                        {
+                            <div class="alert alert-danger">
+                                <i class="bi bi-exclamation-triangle me-2"></i>@matriculeError
+                            </div>
+                        }
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" @onclick="CloseModal">Annuler</button>
+                        <button type="button" class="btn btn-primary" @onclick="VerifyMatricule">
+                            <i class="bi bi-check me-1"></i>Vérifier
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
 
 </div>
 
@@ -148,6 +190,13 @@
     private List<DeclarationDto> activeDeclarations = new(); // Déclarations actives (statut 0 et 1)
     private List<DeclarationDto> completedDeclarations = new(); // Déclarations terminées (statut 2)
     private Dictionary<int, string> declarationStatuses = new(); // Cache des statuts
+    
+    // Variables pour le modal de vérification matricule
+    private bool showMatriculeModal = false;
+    private string matriculeToVerify = string.Empty;
+    private int currentDeclarationId = 0;
+    private string currentAccessType = string.Empty;
+    private string matriculeError = string.Empty;
     
 
 
@@ -282,13 +331,20 @@
         {
             Logger.LogInformation("=== BOUTON ÉDITER CLIQUÉ - DeclarationId: {DeclarationId} ===", declarationId);
             
-            // Rediriger vers l'accueil avec paramètres pour maintenance
-            Nav.NavigateTo($"/?action=maintenance&declarationId={declarationId}");
+            // Préparer le modal inline
+            currentDeclarationId = declarationId;
+            currentAccessType = "maintenance";
+            matriculeToVerify = string.Empty;
+            matriculeError = string.Empty;
+            showMatriculeModal = true;
+            
+            Logger.LogInformation("✅ Modal inline ouvert pour maintenance");
+            StateHasChanged();
         }
         catch (Exception ex)
         {
-            Logger.LogError(ex, "ERREUR MODAL: {Message}", ex.Message);
-            Logger.LogError(ex, "STACK TRACE: {StackTrace}", ex.StackTrace);
+            Logger.LogError(ex, "❌ ERREUR MODAL: {Message}", ex.Message);
+            Error = $"Erreur lors de l'ouverture du modal: {ex.Message}";
         }
     }
 
@@ -298,49 +354,119 @@
         {
             Logger.LogInformation("=== BOUTON ÉDITER CLIQUÉ - DeclarationId: {DeclarationId} ===", declarationId);
             
-            // Rediriger vers l'accueil avec paramètres pour qualité
-            Nav.NavigateTo($"/?action=qualite&declarationId={declarationId}");
+            // Préparer le modal inline
+            currentDeclarationId = declarationId;
+            currentAccessType = "traceability";
+            matriculeToVerify = string.Empty;
+            matriculeError = string.Empty;
+            showMatriculeModal = true;
+            
+            Logger.LogInformation("✅ Modal inline ouvert pour traçabilité");
+            StateHasChanged();
         }
         catch (Exception ex)
         {
-            Logger.LogError(ex, "ERREUR MODAL TRACABILITÉ: {Message}", ex.Message);
-            Logger.LogError(ex, "STACK TRACE: {StackTrace}", ex.StackTrace);
+            Logger.LogError(ex, "❌ ERREUR MODAL TRACABILITÉ: {Message}", ex.Message);
+            Error = $"Erreur lors de l'ouverture du modal: {ex.Message}";
         }
     }
 
+    private void CloseModal()
+    {
+        showMatriculeModal = false;
+        matriculeToVerify = string.Empty;
+        matriculeError = string.Empty;
+        Logger.LogInformation("Modal de vérification fermé");
+    }
 
-
-    private async Task<string> GetDeclarationStatus(DeclarationDto declaration)
+    private async Task VerifyMatricule()
     {
         try
         {
-            // Vérifier si la déclaration a déjà une action de maintenance
-            var hasMaintenanceAction = await CheckIfHasMaintenanceAction(declaration.Id);
+            Logger.LogInformation("Vérification du matricule: {Matricule} pour {AccessType}", matriculeToVerify, currentAccessType);
+            matriculeError = string.Empty;
             
-            if (hasMaintenanceAction)
+            if (string.IsNullOrWhiteSpace(matriculeToVerify))
             {
-                // Vérifier si elle a déjà une traçabilité
-                var hasTraceability = await CheckIfHasTraceability(declaration.Id);
-                
-                if (hasTraceability)
-                {
-                    return "2"; // Problème corrigé (Vert)
-                }
-                else
-                {
-                    return "1"; // En maintenance (Orange)
-                }
+                matriculeError = "Veuillez entrer votre matricule";
+                return;
             }
-            else
+
+            // Rechercher la personne par matricule (PersonId)
+            var persons = await Api.Persons_GetAllAsync();
+            var person = persons?.FirstOrDefault(p => 
+                p.Id.ToString() == matriculeToVerify);
+
+            if (person == null)
             {
-                return "0"; // Déclaration faite (Rouge)
+                matriculeError = "Matricule introuvable";
+                Logger.LogWarning("Matricule introuvable: {Matricule}", matriculeToVerify);
+                return;
             }
+
+            Logger.LogInformation("Personne trouvée: {PersonName} avec le rôle: {PersonRole}", person.FullName, person.Role);
+
+            // Vérifier le rôle selon le type d'accès
+            var requiredRole = currentAccessType.ToLower() switch
+            {
+                "maintenance" => "maintenance",
+                "traceability" => "qualité",
+                _ => "maintenance"
+            };
+            
+            if (!HasRequiredRole(person.Role, requiredRole))
+            {
+                matriculeError = $"Accès refusé. Rôle requis: {requiredRole}";
+                Logger.LogWarning("Accès refusé pour le matricule: {Matricule} - Rôle: {PersonRole}, Rôle requis: {RequiredRole}", matriculeToVerify, person.Role, requiredRole);
+                return;
+            }
+
+            Logger.LogInformation("Vérification réussie pour le matricule: {Matricule}", matriculeToVerify);
+            
+            // Fermer le modal
+            CloseModal();
+            
+            // Navigation vers la page appropriée
+            var navigationUrl = currentAccessType.ToLower() switch
+            {
+                "maintenance" => $"/actionmaintenances/create?declarationId={currentDeclarationId}",
+                "traceability" => $"/traceability/create?declarationId={currentDeclarationId}",
+                _ => $"/actionmaintenances/create?declarationId={currentDeclarationId}"
+            };
+            
+            Logger.LogInformation("Navigation vers: {NavigationUrl}", navigationUrl);
+            Nav.NavigateTo(navigationUrl);
         }
         catch (Exception ex)
         {
-            Logger.LogError(ex, "Erreur lors de la vérification du statut pour la déclaration {DeclarationId}", declaration.Id);
-            return "0"; // En cas d'erreur, considérer comme "Déclaration faite"
+            matriculeError = $"Erreur de vérification: {ex.Message}";
+            Logger.LogError(ex, "Erreur lors de la vérification du matricule: {Matricule}", matriculeToVerify);
         }
+    }
+
+    private bool HasRequiredRole(string userRole, string requiredRole)
+    {
+        if (string.IsNullOrEmpty(requiredRole)) return true;
+
+        var userRoleLower = userRole?.ToLower() ?? "";
+        var requiredRoleLower = requiredRole.ToLower();
+
+        return requiredRoleLower switch
+        {
+            "maintenance" => userRoleLower.Contains("maintenance") || userRoleLower.Contains("technicien"),
+            "qualité" or "qualite" => userRoleLower.Contains("qualité") || userRoleLower.Contains("qualite") || 
+                                     userRoleLower.Contains("ingénieur") || userRoleLower.Contains("ingenieur"),
+            "admin" or "administrateur" => userRoleLower.Contains("admin") || userRoleLower.Contains("administrateur"),
+            _ => userRoleLower.Contains(requiredRoleLower)
+        };
+    }
+
+    private async Task<string> GetDeclarationStatus(DeclarationDto declaration)
+    {
+        // ✅ UTILISER LE STATUT RÉEL DE LA BASE DE DONNÉES
+        var status = declaration.Status.ToString();
+        Logger.LogInformation("🔍 DEBUG STATUT - DeclarationId: {DeclarationId}, Status: {Status}", declaration.Id, status);
+        return status;
     }
 
     private async Task<bool> CheckIfHasMaintenanceAction(int declarationId)
@@ -375,15 +501,17 @@
     {
         "0" => "Déclaration faite",
         "1" => "En maintenance", 
-        "2" => "Problème corrigé",
+        "2" => "En cours de qualité",
+        "3" => "Résolution terminée",
         _ => "Inconnu"
     };
 
     private BadgeStyle GetStatusBadgeStyle(string status) => status switch
     {
         "0" => BadgeStyle.Danger, // Rouge
-        "1" => BadgeStyle.Warning, // Orange
-        "2" => BadgeStyle.Success, // Vert
+        "1" => BadgeStyle.Info,   // Bleu
+        "2" => BadgeStyle.Warning, // Orange
+        "3" => BadgeStyle.Success, // Vert
         _ => BadgeStyle.Secondary
     };
 

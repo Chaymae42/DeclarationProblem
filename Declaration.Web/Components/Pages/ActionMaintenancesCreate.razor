@@ -4,6 +4,7 @@
 @using Declaration.Web.ApiClient
 @inject ApiClient Api
 @inject NavigationManager Nav
+@inject ILogger<ActionMaintenancesCreate> Logger
 @implements IDisposable
 
 <PageTitle>Créer une Action de Maintenance</PageTitle>
@@ -28,28 +29,24 @@
         </RadzenAlert>
     }
 
-    <!-- Bouton Commencer -->
+    <!-- Statut de la maintenance -->
     <div class="card shadow-sm mb-3">
         <div class="card-body text-center">
             @if (!MaintenanceStarted)
             {
-                <RadzenButton Text="Commencer la maintenance" 
-                             Icon="play_circle" 
-                             Click="@StartMaintenance" 
-                             ButtonStyle="ButtonStyle.Success" 
-                             Size="ButtonSize.Large"
-                             class="me-3" />
-                <p class="text-muted mt-2 mb-0">Cliquez sur "Commencer" pour démarrer la maintenance</p>
+                <div class="alert alert-warning mb-0">
+                    <i class="bi bi-hourglass-split me-2"></i>
+                    <strong>Initialisation de la maintenance...</strong><br/>
+                    <small>La maintenance va démarrer automatiquement</small>
+                </div>
             }
             else
             {
-               
-                    <div class="alert alert-info mb-0">
-                        <i class="bi bi-clock me-2"></i>
-                        <strong>Maintenance en cours</strong><br/>
-                        <small>Début: @StartTime.ToString("HH:mm") | Durée: @GetElapsedTime()</small>
-                    </div>
-               
+                <div class="alert alert-info mb-0">
+                    <i class="bi bi-clock me-2"></i>
+                    <strong>Maintenance en cours</strong><br/>
+                    <small>Début: @StartTime.ToString("HH:mm") | Durée: @GetElapsedTime()</small>
+                </div>
             }
         </div>
     </div>
@@ -209,6 +206,13 @@
     protected override async Task OnInitializedAsync()
     {
         await LoadPageData();
+        
+        // ✅ DÉMARRER AUTOMATIQUEMENT LA MAINTENANCE
+        await StartMaintenance();
+        
+        // ✅ ENREGISTRER IMMÉDIATEMENT L'HEURE DE DÉBUT DANS LA BD
+        Logger.LogInformation("🚀 APPEL SaveRepairTimeToDatabase - DeclarationId: {DeclarationId}, RepairTime: {RepairTime}", Model.DeclarationId, Model.RepairTimeString);
+        await SaveRepairTimeToDatabase();
     }
 
     protected override async Task OnParametersSetAsync()
@@ -224,29 +228,33 @@
         var query = System.Web.HttpUtility.ParseQueryString(uri.Query);
         var declarationIdParam = query["declarationId"];
         
+        Logger.LogInformation("🔍 DEBUG URL: {Uri}", Nav.Uri);
+        Logger.LogInformation("🔍 DEBUG declarationIdParam: '{DeclarationIdParam}'", declarationIdParam ?? "NULL");
+        
+        // ✅ INITIALISER D'ABORD L'HEURE DE RÉPARATION (heure UTC cohérente)
+        var serverTime = DateTime.UtcNow;
+        Model.RepairTimeString = $"{serverTime.Hour:D2}:{serverTime.Minute:D2}";
+        Logger.LogInformation("Heure de réparation initialisée avec l'heure UTC: {RepairTimeString}", Model.RepairTimeString);
+        
         if (int.TryParse(declarationIdParam, out var declarationId))
         {
             Model.DeclarationId = declarationId;
-            Console.WriteLine($"ID de déclaration récupéré depuis l'URL: {declarationId}");
+            Logger.LogInformation("ID de déclaration récupéré depuis l'URL: {DeclarationId}", declarationId);
             
             // Récupérer automatiquement les données de la déclaration
             await LoadDeclarationData(declarationId);
         }
         else
         {
-            Console.WriteLine("Aucun ID de déclaration trouvé dans l'URL");
+            Logger.LogWarning("Aucun ID de déclaration trouvé dans l'URL");
             // Optionnel : rediriger vers une page d'erreur ou la liste
             // Nav.NavigateTo("/declarations");
         }
         
-        // Initialiser automatiquement l'heure de réparation avec l'heure actuelle (UTC)
-        var currentTime = DateTime.UtcNow;
-        Model.RepairTimeString = $"{currentTime.Hour:D2}:{currentTime.Minute:D2}";
-        Console.WriteLine($"Heure de réparation initialisée automatiquement: {Model.RepairTimeString}");
-        
-        // Initialiser automatiquement l'heure de fin avec l'heure actuelle (UTC)
-        Model.EndTimeString = $"{currentTime.Hour:D2}:{currentTime.Minute:D2}";
-        Console.WriteLine($"Heure de fin initialisée automatiquement: {Model.EndTimeString}");
+        // Initialiser automatiquement l'heure de fin avec l'heure UTC cohérente
+        var endTime = DateTime.UtcNow;
+        Model.EndTimeString = $"{endTime.Hour:D2}:{endTime.Minute:D2}";
+        Logger.LogInformation("Heure de fin initialisée automatiquement: {EndTimeString}", Model.EndTimeString);
         
         // Calculer automatiquement la durée totale d'arrêt
         CalculateTotalDowntime();
@@ -266,12 +274,12 @@
                 Model.TmpNumber = declaration.TmpNumber ?? "";
                 Model.ProblemType = declaration.ProblemName ?? "";
                 
-                Console.WriteLine($"Données de déclaration chargées - TMP: {Model.TmpNumber}, Problème: {Model.ProblemType}");
+                Logger.LogInformation("Données de déclaration chargées - TMP: {TmpNumber}, Problème: {ProblemType}", Model.TmpNumber, Model.ProblemType);
             }
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Erreur lors du chargement des données de déclaration: {ex.Message}");
+            Logger.LogError("Erreur lors du chargement des données de déclaration: {Message}", ex.Message);
             // Ne pas afficher d'erreur à l'utilisateur, juste logger
         }
     }
@@ -289,7 +297,7 @@
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Erreur lors du chargement des types de défauts: {ex.Message}");
+            Logger.LogError("Erreur lors du chargement des types de défauts: {Message}", ex.Message);
             Error = $"Erreur lors du chargement des types de défauts: {ex.Message}";
         }
     }
@@ -321,6 +329,8 @@
                 // Affichage formaté avec icône
                 TotalDowntimeDisplay = $"{hours:D2}h {minutes:D2}min ({totalMinutes} minutes)";
                 
+                Logger.LogInformation("🕐 CALCUL TOTAL TIME - StartTime: {StartTime}, EndTime: {EndTime}, TotalMinutes: {TotalMinutes}", startTime, endTime, totalMinutes);
+                
                 // Forcer la mise à jour de l'interface
                 StateHasChanged();
             }
@@ -338,7 +348,7 @@
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Erreur dans le calcul: {ex.Message}");
+            Logger.LogError("Erreur dans le calcul: {Message}", ex.Message);
             TotalDowntimeDisplay = "Erreur de calcul";
             StateHasChanged();
         }
@@ -353,28 +363,34 @@
             Submitting = true;
             Error = Success = null;
 
+            // Mettre à jour automatiquement l'heure de fin avec l'heure UTC lors de l'enregistrement
+            var currentTime = DateTime.UtcNow;
+            Model.EndTimeString = $"{currentTime.Hour:D2}:{currentTime.Minute:D2}";
+            Logger.LogInformation("Heure de fin mise à jour automatiquement lors de l'enregistrement: {EndTimeString}", Model.EndTimeString);
+            
+            // ✅ CALCULER AUTOMATIQUEMENT TotalMinutes
+            Logger.LogInformation("🔧 APPEL CalculateTotalDowntime() avant enregistrement");
+            CalculateTotalDowntime();
+            Logger.LogInformation("🔧 APRÈS CalculateTotalDowntime() - TotalDowntimeDisplay: {TotalDowntimeDisplay}", TotalDowntimeDisplay);
+            
             // Si la maintenance est en cours, l'arrêter automatiquement
             if (MaintenanceStarted)
             {
                 StopMaintenance();
             }
             
-            // Mettre à jour automatiquement l'heure de fin avec l'heure actuelle lors de l'enregistrement
-            var currentTime = DateTime.Now;
-            Model.EndTimeString = $"{currentTime.Hour:D2}:{currentTime.Minute:D2}";
-            Console.WriteLine($"Heure de fin mise à jour automatiquement lors de l'enregistrement: {Model.EndTimeString}");
-            
             // Recalculer la durée totale d'arrêt
             CalculateTotalDowntime();
 
-            Console.WriteLine("=== DÉBUT SOUMISSION ACTION MAINTENANCE ===");
-            Console.WriteLine($"DeclarationId: {Model.DeclarationId}");
-            Console.WriteLine($"DefectTypeId: {Model.DefectTypeId}");
-            Console.WriteLine($"TmpNumber: {Model.TmpNumber}");
-            Console.WriteLine($"ProblemType: {Model.ProblemType}");
-            Console.WriteLine($"RepairTime: {Model.RepairTimeString}");
-            Console.WriteLine($"EndTime: {Model.EndTimeString}");
-            Console.WriteLine($"TotalDowntime: {TotalDowntimeDisplay}");
+            Logger.LogInformation("=== DÉBUT SOUMISSION ACTION MAINTENANCE ===");
+            Logger.LogInformation("DeclarationId: {DeclarationId}", Model.DeclarationId);
+            Logger.LogInformation("DefectTypeId: {DefectTypeId}", Model.DefectTypeId);
+            Logger.LogInformation("TmpNumber: {TmpNumber}", Model.TmpNumber);
+            Logger.LogInformation("ProblemType: {ProblemType}", Model.ProblemType);
+            Logger.LogInformation("RepairTime: {RepairTimeString}", Model.RepairTimeString);
+            Logger.LogInformation("EndTime: {EndTimeString}", Model.EndTimeString);
+            Logger.LogInformation("TotalDowntime: {TotalDowntimeDisplay}", TotalDowntimeDisplay);
+            Logger.LogInformation("✅ ENDTIME FINAL: {EndTimeString} - Sera enregistré dans la BD", Model.EndTimeString);
 
             // Validation des heures
             TimeSpan? repairTime = null;
@@ -388,7 +404,7 @@
                     return;
                 }
                 repairTime = parsedRepairTime;
-                Console.WriteLine($"Heure réparation parsée: {repairTime}");
+                Logger.LogInformation("Heure réparation parsée: {RepairTime}", repairTime);
             }
 
             if (!string.IsNullOrEmpty(Model.EndTimeString))
@@ -399,33 +415,165 @@
                     return;
                 }
                 endTime = parsedEndTime;
-                Console.WriteLine($"Heure fin parsée: {endTime}");
+                Logger.LogInformation("Heure fin parsée: {EndTime}", endTime);
             }
 
-            var dto = new CreateMaintenanceActionDto
-            {
-                DeclarationId = Model.DeclarationId,
-                DefectTypeId = Model.DefectTypeId,
-                TmpNumber = Model.TmpNumber ?? string.Empty,
-                TmpCode = Model.TmpCode ?? string.Empty,
-                RepairTime = repairTime,
-                EndTime = endTime,
-                ProbeChanged = Model.ProbeChanged ?? string.Empty,
-                ProblemType = Model.ProblemType ?? string.Empty,
-                Cavities = Model.Cavities ?? string.Empty,
-                SonProblemChanged = Model.SonProblemChanged ?? string.Empty,
-                Comments = Model.Comments ?? string.Empty
-            };
-
-            Console.WriteLine("=== APPEL API MaintenanceActions_CreateAsync ===");
-            var result = await Api.MaintenanceActions_CreateAsync(dto);
-            Console.WriteLine($"=== RÉSULTAT API: {result} ===");
+            // ✅ METTRE À JOUR L'ACTION DE MAINTENANCE EXISTANTE
+            Logger.LogInformation("=== MISE À JOUR ACTION DE MAINTENANCE ===");
             
-            // Vérifier si l'opération a réussi malgré une erreur
-            if (result != null)
+            // Récupérer l'action de maintenance existante pour cette déclaration
+            var existingActions = await Api.MaintenanceActions_GetAllAsync();
+            var existingAction = existingActions?.FirstOrDefault(a => a.DeclarationId == Model.DeclarationId);
+            
+            if (existingAction != null)
             {
+                // ✅ Mettre à jour l'action existante - PRÉSERVER LE REPAIRTIME ORIGINAL
+                Logger.LogInformation("=== MISE À JOUR ACTION EXISTANTE ===");
+                Logger.LogInformation("RepairTime original: {RepairTime}", existingAction.RepairTime);
+                Logger.LogInformation("RepairTime nouveau: {RepairTime}", repairTime);
+                
+                // Calculer la durée totale en minutes
+                var totalMinutes = 0.0;
+                if (existingAction.RepairTime.HasValue && endTime.HasValue)
+                {
+                    var startTime = existingAction.RepairTime.Value;
+                    var endTimeSpan = endTime.Value;
+                    if (endTimeSpan < startTime) endTimeSpan += TimeSpan.FromDays(1); // Gérer le passage minuit
+                    totalMinutes = (endTimeSpan - startTime).TotalMinutes;
+                }
+                
+                var updateDto = new UpdateMaintenanceActionDto
+                {
+                    Id = existingAction.Id,
+                    DefectTypeId = Model.DefectTypeId,
+                    TmpNumber = Model.TmpNumber ?? string.Empty,
+                    TmpCode = Model.TmpCode ?? string.Empty,
+                    RepairTime = existingAction.RepairTime, // ✅ GARDER LE REPAIRTIME ORIGINAL
+                    EndTime = endTime,
+                    ProbeChanged = Model.ProbeChanged ?? "non",
+                    ProblemType = Model.ProblemType ?? string.Empty,
+                    Cavities = Model.Cavities ?? string.Empty,
+                    SonProblemChanged = Model.SonProblemChanged ?? string.Empty,
+                    Comments = Model.Comments ?? string.Empty,
+                    TotalMinutes = totalMinutes
+                };
+                
+                // ✅ LOGS DÉTAILLÉS POUR DEBUG
+                Logger.LogInformation("=== DONNÉES ENVOYÉES POUR MISE À JOUR ===");
+                Logger.LogInformation("ID: {Id}", updateDto.Id);
+                Logger.LogInformation("DefectTypeId: {DefectTypeId}", updateDto.DefectTypeId);
+                Logger.LogInformation("TmpNumber: '{TmpNumber}'", updateDto.TmpNumber);
+                Logger.LogInformation("TmpCode: '{TmpCode}'", updateDto.TmpCode);
+                Logger.LogInformation("RepairTime: {RepairTime}", updateDto.RepairTime);
+                Logger.LogInformation("EndTime: {EndTime}", updateDto.EndTime);
+                Logger.LogInformation("ProbeChanged: '{ProbeChanged}'", updateDto.ProbeChanged);
+                Logger.LogInformation("ProblemType: '{ProblemType}'", updateDto.ProblemType);
+                Logger.LogInformation("Cavities: '{Cavities}'", updateDto.Cavities);
+                Logger.LogInformation("SonProblemChanged: '{SonProblemChanged}'", updateDto.SonProblemChanged);
+                Logger.LogInformation("Comments: '{Comments}'", updateDto.Comments);
+                Logger.LogInformation("TotalMinutes calculé: {TotalMinutes}", totalMinutes);
+                Logger.LogInformation("🔍 TotalMinutes dans updateDto: {TotalMinutes}", updateDto.TotalMinutes);
+
+                Logger.LogInformation("=== APPEL API MaintenanceActions_UpdateAsync ===");
+                try
+                {
+                    var result = await Api.MaintenanceActions_UpdateAsync(existingAction.Id, updateDto);
+                    Logger.LogInformation("=== RÉSULTAT API: {Result} ===", result);
+                    
+                    // Code 204 = No Content = Succès (mise à jour réussie)
+                    Success = "Action de maintenance mise à jour avec succès !";
+                    Logger.LogInformation("✅ SUCCÈS: Action de maintenance mise à jour (Code 204)");
+                }
+                catch (ApiException apiEx) when (apiEx.StatusCode == 204)
+                {
+                    // Code 204 = No Content = Succès (mise à jour réussie)
+                    Success = "Action de maintenance mise à jour avec succès !";
+                    Logger.LogInformation("✅ SUCCÈS: Action de maintenance mise à jour (Code 204 - No Content)");
+                    
+                    // ✅ VÉRIFIER LA MISE À JOUR EN RÉCUPÉRANT L'ACTION
+                    await VerifyUpdateInDatabase(existingAction.Id);
+                }
+                catch (Exception ex)
+                {
+                    Logger.LogError("❌ ERREUR API: {Message}", ex.Message);
+                    Error = $"Erreur lors de la mise à jour: {ex.Message}";
+                }
+            }
+            else
+            {
+                // Créer une nouvelle action si aucune n'existe
+                var dto = new CreateMaintenanceActionDto
+                {
+                    DeclarationId = Model.DeclarationId,
+                    DefectTypeId = Model.DefectTypeId,
+                    TmpNumber = Model.TmpNumber ?? string.Empty,
+                    TmpCode = Model.TmpCode ?? string.Empty,
+                    RepairTime = repairTime,
+                    EndTime = endTime,
+                    ProbeChanged = Model.ProbeChanged ?? "non",
+                    ProblemType = Model.ProblemType ?? string.Empty,
+                    Cavities = Model.Cavities ?? string.Empty,
+                    SonProblemChanged = Model.SonProblemChanged ?? string.Empty,
+                    Comments = Model.Comments ?? string.Empty
+                };
+
+                Logger.LogInformation("=== APPEL API MaintenanceActions_CreateAsync ===");
+                try
+                {
+                    var result = await Api.MaintenanceActions_CreateAsync(dto);
+                    Logger.LogInformation("=== RÉSULTAT API: {Result} ===", result);
+                    
+                    if (result != null)
+                    {
+                        Success = "Action de maintenance créée avec succès !";
+                        Logger.LogInformation("✅ SUCCÈS: Action de maintenance créée");
+                    }
+                }
+                catch (ApiException apiEx) when (apiEx.StatusCode == 204)
+                {
+                    // Code 204 = No Content = Succès (création réussie)
+                    Success = "Action de maintenance créée avec succès !";
+                    Logger.LogInformation("✅ SUCCÈS: Action de maintenance créée (Code 204 - No Content)");
+                }
+                catch (Exception ex)
+                {
+                    Logger.LogError("❌ ERREUR API: {Message}", ex.Message);
+                    Error = $"Erreur lors de la création: {ex.Message}";
+                }
+            }
+            
+            // Vérifier si l'opération a réussi
+            if (Success != null)
+            {
+                // ✅ METTRE À JOUR LE STATUT DE LA DÉCLARATION À 1 (EN MAINTENANCE)
+                try
+                {
+                    Logger.LogInformation("=== MISE À JOUR DU STATUT DE LA DÉCLARATION ===");
+                    
+                    // Récupérer les informations de la déclaration pour la mise à jour
+                    var declaration = await Api.Declarations_GetByIdAsync(Model.DeclarationId);
+                    
+                    var updateDto = new UpdateDeclarationDto
+                    {
+                        Id = Model.DeclarationId,
+                        PersonId = declaration.PersonId,
+                        LineId = declaration.LineId,
+                        ProblemId = declaration.ProblemId,
+                        StartDowntime = TimeSpan.Parse(Model.RepairTimeString ?? "00:00"),
+                        TmpNumber = Model.TmpNumber ?? string.Empty
+                    };
+                    
+                    await Api.Declarations_UpdateAsync(Model.DeclarationId, 1, updateDto);
+                    Logger.LogInformation("✅ STATUT DÉCLARATION MIS À JOUR: En maintenance (1)");
+                }
+                catch (Exception statusEx)
+                {
+                    Logger.LogError("⚠️ ERREUR MISE À JOUR STATUT: {Message}", statusEx.Message);
+                    // Ne pas bloquer le processus principal
+                }
+                
                 Success = "Action de maintenance créée avec succès !";
-                Console.WriteLine("✅ SUCCÈS: Action de maintenance créée");
+                Logger.LogInformation("✅ SUCCÈS: Action de maintenance créée");
                 
                 // Redirection après un délai vers la page des actions de maintenance
                 await Task.Delay(2000);
@@ -434,22 +582,22 @@
             else
             {
                 Error = "L'API n'a pas retourné de confirmation de création";
-                Console.WriteLine("❌ ERREUR: Pas de confirmation de l'API");
+                Logger.LogError("❌ ERREUR: Pas de confirmation de l'API");
             }
         }
         catch (ApiException ex)
         {
-            Console.WriteLine($"=== ERREUR API DÉTAILLÉE ===");
-            Console.WriteLine($"Message: {ex.Message}");
-            Console.WriteLine($"Response: {ex.Response}");
-            Console.WriteLine($"StatusCode: {ex.StatusCode}");
-            Console.WriteLine($"StackTrace: {ex.StackTrace}");
+            Logger.LogError("=== ERREUR API DÉTAILLÉE ===");
+            Logger.LogError("Message: {Message}", ex.Message);
+            Logger.LogError("Response: {Response}", ex.Response);
+            Logger.LogError("StatusCode: {StatusCode}", ex.StatusCode);
+            Logger.LogError("StackTrace: {StackTrace}", ex.StackTrace);
             
             // Vérifier si c'est une erreur 200 (OK) ou 201 (Created) qui peut être considérée comme un succès
             if (ex.StatusCode == 200 || ex.StatusCode == 201)
             {
                 Success = "Action de maintenance créée avec succès !";
-                Console.WriteLine($"✅ SUCCÈS: Code {ex.StatusCode} - Ressource créée malgré l'erreur de l'API");
+                Logger.LogInformation("✅ SUCCÈS: Code {StatusCode} - Ressource créée malgré l'erreur de l'API", ex.StatusCode);
                 
                 await Task.Delay(2000);
                 Nav.NavigateTo("/maintenance-actions?refresh=true");
@@ -457,41 +605,44 @@
             else
             {
                 Error = $"Erreur API (Code {ex.StatusCode}): {ex.Response ?? ex.Message}";
-                Console.WriteLine($"❌ ERREUR API: Code {ex.StatusCode}");
+                Logger.LogError("❌ ERREUR API: Code {StatusCode}", ex.StatusCode);
             }
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"=== ERREUR INATTENDUE ===");
-            Console.WriteLine($"Type: {ex.GetType().Name}");
-            Console.WriteLine($"Message: {ex.Message}");
-            Console.WriteLine($"StackTrace: {ex.StackTrace}");
+            Logger.LogError("=== ERREUR INATTENDUE ===");
+            Logger.LogError("Type: {Type}", ex.GetType().Name);
+            Logger.LogError("Message: {Message}", ex.Message);
+            Logger.LogError("StackTrace: {StackTrace}", ex.StackTrace);
             
             Error = $"Erreur inattendue: {ex.Message}";
         }
         finally
         {
             Submitting = false;
-            Console.WriteLine("=== FIN SOUMISSION ===");
+            Logger.LogInformation("=== FIN SOUMISSION ===");
         }
     }
 
     private void GoBack() => Nav.NavigateTo("/maintenance-actions");
 
     // Méthodes pour le chronomètre de maintenance
-    private void StartMaintenance()
+    private async Task StartMaintenance()
     {
         MaintenanceStarted = true;
         StartTime = DateTime.Now;
         
-        // Mettre à jour l'heure de réparation dans le formulaire
-        Model.RepairTimeString = StartTime.ToString("HH:mm");
+        // Mettre à jour l'heure de réparation dans le formulaire (heure UTC cohérente)
+        var serverTime = DateTime.UtcNow;
+        Model.RepairTimeString = serverTime.ToString("HH:mm");
+        Logger.LogInformation("Heure de maintenance mise à jour avec l'heure UTC: {RepairTimeString}", Model.RepairTimeString);
         
         // Démarrer le timer pour mettre à jour l'affichage toutes les secondes
         Timer = new System.Threading.Timer(UpdateTimer, null, 0, 1000);
-        
+
         StateHasChanged();
     }
+
 
     private void StopMaintenance()
     {
@@ -499,14 +650,151 @@
         Timer?.Dispose();
         Timer = null;
         
-        // Mettre à jour l'heure de fin dans le formulaire
-        var endTime = DateTime.Now;
-        Model.EndTimeString = endTime.ToString("HH:mm");
+        // Mettre à jour l'heure de fin dans le formulaire seulement si elle n'est pas déjà définie
+        if (string.IsNullOrEmpty(Model.EndTimeString))
+        {
+            var endTime = DateTime.Now;
+            Model.EndTimeString = endTime.ToString("HH:mm");
+        }
         
         // Recalculer la durée totale
         CalculateTotalDowntime();
         
         StateHasChanged();
+    }
+
+    // ✅ ENREGISTRER L'HEURE DE DÉBUT DE MAINTENANCE DANS LA BD
+    private async Task SaveRepairTimeToDatabase()
+    {
+        try
+        {
+            Logger.LogInformation("=== VÉRIFICATION ET ENREGISTREMENT HEURE DE DÉBUT ===");
+            Logger.LogInformation("DeclarationId: {DeclarationId}", Model.DeclarationId);
+            Logger.LogInformation("RepairTime: {RepairTimeString}", Model.RepairTimeString);
+            
+            // ✅ VÉRIFICATION PRÉALABLE
+            if (Model.DeclarationId <= 0)
+            {
+                Logger.LogWarning("❌ DeclarationId invalide - Pas d'enregistrement");
+                return;
+            }
+            
+            if (string.IsNullOrEmpty(Model.RepairTimeString))
+            {
+                Logger.LogWarning("❌ RepairTimeString vide - Pas d'enregistrement");
+                return;
+            }
+            
+            // Vérifier si une action de maintenance existe déjà pour cette déclaration
+            Logger.LogInformation("🔍 Récupération des actions existantes...");
+            var existingActions = await Api.MaintenanceActions_GetAllAsync();
+            Logger.LogInformation("📊 Nombre d'actions trouvées: {Count}", existingActions?.Count ?? 0);
+            
+            var existingAction = existingActions?.FirstOrDefault(a => a.DeclarationId == Model.DeclarationId);
+            Logger.LogInformation("🎯 Action existante trouvée: {Found}", existingAction != null);
+            
+            if (existingAction != null)
+            {
+                // ✅ ACTION EXISTE - Ne rien faire, juste loguer
+                Logger.LogInformation("✅ ACTION MAINTENANCE EXISTE DÉJÀ - Pas de modification");
+                Logger.LogInformation("Action ID: {Id}", existingAction.Id);
+                Logger.LogInformation("RepairTime existant: {RepairTime}", existingAction.RepairTime);
+                Logger.LogInformation("EndTime existant: {EndTime}", existingAction.EndTime);
+                Logger.LogInformation("TmpNumber existant: '{TmpNumber}'", existingAction.TmpNumber);
+                Logger.LogInformation("Comments existant: '{Comments}'", existingAction.Comments);
+                
+                // Pré-remplir les champs du formulaire avec les données existantes
+                Model.DefectTypeId = existingAction.DefectTypeId;
+                Model.TmpNumber = existingAction.TmpNumber ?? string.Empty;
+                Model.TmpCode = existingAction.TmpCode ?? string.Empty;
+                Model.ProbeChanged = existingAction.ProbeChanged == true ? "oui" : "non";
+                Model.ProblemType = existingAction.ProblemType ?? string.Empty;
+                Model.Cavities = existingAction.Cavities ?? string.Empty;
+                Model.SonProblemChanged = existingAction.SonProblemChanged ?? string.Empty;
+                Model.Comments = existingAction.Comments ?? string.Empty;
+                
+                // Mettre à jour l'heure de fin si elle existe
+                if (existingAction.EndTime.HasValue)
+                {
+                    Model.EndTimeString = $"{existingAction.EndTime.Value.Hours:D2}:{existingAction.EndTime.Value.Minutes:D2}";
+                }
+                
+                Logger.LogInformation("📝 Formulaire pré-rempli avec les données existantes");
+            }
+            else
+            {
+                // ✅ ACTION N'EXISTE PAS - Créer avec seulement RepairTime
+                Logger.LogInformation("✅ NOUVELLE ACTION - Création avec RepairTime seulement");
+                
+                // Convertir l'heure de réparation string en TimeSpan
+                TimeSpan? repairTime = null;
+                if (!string.IsNullOrEmpty(Model.RepairTimeString) && TimeSpan.TryParse(Model.RepairTimeString, out var parsedRepairTime))
+                {
+                    repairTime = parsedRepairTime;
+                    Logger.LogInformation("✅ RepairTime parsé: {RepairTime}", repairTime);
+                }
+                else
+                {
+                    Logger.LogWarning("❌ Impossible de parser RepairTime: '{RepairTimeString}'", Model.RepairTimeString);
+                }
+                
+                if (repairTime.HasValue)
+                {
+                // Créer une action de maintenance minimale avec seulement l'heure de début
+                Logger.LogInformation("🏗️ Création de l'action avec RepairTime: {RepairTime}", repairTime);
+                
+                // Récupérer le premier DefectType disponible au lieu de fixer à 1
+                var defectTypes = await Api.DefectTypes_GetAllAsync();
+                var firstDefectTypeId = defectTypes?.FirstOrDefault()?.Id ?? 1; // Fallback à 1 si aucun DefectType
+                Logger.LogInformation("🎯 Premier DefectType disponible: {DefectTypeId}", firstDefectTypeId);
+                
+                // Calculer la durée totale en minutes (pour l'instant 0 car pas d'EndTime)
+                var totalMinutes = 0.0;
+                
+                var createDto = new CreateMaintenanceActionDto
+                {
+                    DeclarationId = Model.DeclarationId,
+                    DefectTypeId = firstDefectTypeId, // Premier DefectType disponible
+                    TmpNumber = string.Empty,
+                    TmpCode = string.Empty,
+                    RepairTime = repairTime,
+                    EndTime = null,
+                    ProbeChanged = "non", // Valeur par défaut
+                    ProblemType = string.Empty,
+                    Cavities = string.Empty,
+                    SonProblemChanged = string.Empty,
+                    Comments = string.Empty,
+                    TotalMinutes = 0.0
+                };
+                
+                    try
+                    {
+                        Logger.LogInformation("🚀 Appel API MaintenanceActions_CreateAsync...");
+                        await Api.MaintenanceActions_CreateAsync(createDto);
+                        Logger.LogInformation("✅ HEURE DE DÉBUT MAINTENANCE ENREGISTRÉE");
+                    }
+                    catch (ApiException apiEx) when (apiEx.StatusCode == 204)
+                    {
+                        // Code 204 = No Content = Succès (création réussie)
+                        Logger.LogInformation("✅ HEURE DE DÉBUT MAINTENANCE ENREGISTRÉE (Code 204 - No Content)");
+                    }
+                    catch (Exception ex)
+                    {
+                        Logger.LogError("❌ ERREUR ENREGISTREMENT HEURE DÉBUT: {Message}", ex.Message);
+                        Logger.LogError("❌ Type d'exception: {Type}", ex.GetType().Name);
+                    }
+                }
+                else
+                {
+                    Logger.LogError("❌ RepairTime invalide - Impossible de créer l'action");
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError("⚠️ ERREUR ENREGISTREMENT HEURE DÉBUT: {Message}", ex.Message);
+            // Ne pas bloquer le processus principal
+        }
     }
 
     private void UpdateTimer(object? state)
@@ -515,6 +803,33 @@
         {
             StateHasChanged();
         });
+    }
+
+    // ✅ VÉRIFIER LA MISE À JOUR DANS LA BASE DE DONNÉES
+    private async Task VerifyUpdateInDatabase(int actionId)
+    {
+        try
+        {
+            Logger.LogInformation("=== VÉRIFICATION MISE À JOUR DANS LA BD ===");
+            var updatedAction = await Api.MaintenanceActions_GetByIdAsync(actionId);
+            
+            Logger.LogInformation("=== DONNÉES APRÈS MISE À JOUR ===");
+            Logger.LogInformation("ID: {Id}", updatedAction.Id);
+            Logger.LogInformation("DefectTypeId: {DefectTypeId}", updatedAction.DefectTypeId);
+            Logger.LogInformation("TmpNumber: '{TmpNumber}'", updatedAction.TmpNumber);
+            Logger.LogInformation("TmpCode: '{TmpCode}'", updatedAction.TmpCode);
+            Logger.LogInformation("RepairTime: {RepairTime}", updatedAction.RepairTime);
+            Logger.LogInformation("EndTime: {EndTime}", updatedAction.EndTime);
+            Logger.LogInformation("ProbeChanged: '{ProbeChanged}'", updatedAction.ProbeChanged);
+            Logger.LogInformation("ProblemType: '{ProblemType}'", updatedAction.ProblemType);
+            Logger.LogInformation("Cavities: '{Cavities}'", updatedAction.Cavities);
+            Logger.LogInformation("SonProblemChanged: '{SonProblemChanged}'", updatedAction.SonProblemChanged);
+            Logger.LogInformation("Comments: '{Comments}'", updatedAction.Comments);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError("⚠️ ERREUR VÉRIFICATION BD: {Message}", ex.Message);
+        }
     }
 
     private string GetElapsedTime()

@@ -4,6 +4,7 @@
 @using Declaration.Web.ApiClient
 @inject ApiClient Api
 @inject NavigationManager Nav
+@inject ILogger<TraceabilityCreate> Logger
 
 <PageTitle>Créer une Traçabilité</PageTitle>
 
@@ -138,11 +139,11 @@
         if (int.TryParse(declarationIdParam, out var declarationId))
         {
             Model.DeclarationId = declarationId;
-            Console.WriteLine($"ID de déclaration récupéré depuis l'URL: {declarationId}");
+            Logger.LogInformation("ID de déclaration récupéré depuis l'URL: {DeclarationId}", declarationId);
         }
         else
         {
-            Console.WriteLine("Aucun ID de déclaration trouvé dans l'URL");
+            Logger.LogWarning("Aucun ID de déclaration trouvé dans l'URL");
         }
 
         // Charger les données de qualité depuis la base de données
@@ -169,18 +170,18 @@
                     .ToList();
                 
                 QualityPersons = qualityPersons;
-                Console.WriteLine($"DEBUG: {QualityPersons.Count} personnes qualité chargées depuis la BD");
+                Logger.LogInformation("DEBUG: {Count} personnes qualité chargées depuis la BD", QualityPersons.Count);
             }
             else
             {
                 QualityPersons = new List<PersonDto>();
-                Console.WriteLine("DEBUG: Aucune personne trouvée dans la BD");
+                Logger.LogWarning("DEBUG: Aucune personne trouvée dans la BD");
             }
         }
         catch (Exception ex)
         {
             Error = $"Erreur lors du chargement des données qualité: {ex.Message}";
-            Console.WriteLine($"DEBUG: Erreur chargement qualité: {ex.Message}");
+            Logger.LogError("DEBUG: Erreur chargement qualité: {Message}", ex.Message);
             
             // En cas d'erreur, utiliser une liste vide
             QualityPersons = new List<PersonDto>();
@@ -222,7 +223,7 @@
 
             // Appeler l'API pour créer l'en-tête
             var createdHeader = await Api.Traceability_CreateHeaderAsync(headerDto);
-            Console.WriteLine($"DEBUG: Header créé avec l'ID: {createdHeader.Id}");
+            Logger.LogInformation("DEBUG: Header créé avec l'ID: {HeaderId}", createdHeader.Id);
 
             // === 2. CRÉER LES DÉTAILS (TraceabilityDetail) - UN PAR LIGNE AVEC AVANT ET APRÈS ===
             
@@ -243,7 +244,7 @@
                     };
 
                     var createdDetailId = await Api.Traceability_AddDetailAsync(createdHeader.Id, detailDto);
-                    Console.WriteLine($"DEBUG: Detail ligne {i} créé avec l'ID: {createdDetailId} (AVANT: {bundleBefore}, APRÈS: {bundleAfter})");
+                    Logger.LogInformation("DEBUG: Detail ligne {LineNumber} créé avec l'ID: {DetailId} (AVANT: {BundleBefore}, APRÈS: {BundleAfter})", i, createdDetailId, bundleBefore, bundleAfter);
                 }
             }
 
@@ -258,7 +259,7 @@
                 };
 
                 var createdHeaderAfter = await Api.Traceability_CreateHeaderAsync(headerAfterDto);
-                Console.WriteLine($"DEBUG: Header APRÈS créé avec l'ID: {createdHeaderAfter.Id}");
+                Logger.LogInformation("DEBUG: Header APRÈS créé avec l'ID: {HeaderId}", createdHeaderAfter.Id);
 
                 // Créer les détails pour le header APRÈS aussi
                 for (int i = 1; i <= 5; i++)
@@ -276,11 +277,38 @@
                         };
 
                         var createdDetailId = await Api.Traceability_AddDetailAsync(createdHeaderAfter.Id, detailDto);
-                        Console.WriteLine($"DEBUG: Detail header 2 ligne {i} créé avec l'ID: {createdDetailId} (AVANT: {bundleBefore}, APRÈS: {bundleAfter})");
+                        Logger.LogInformation("DEBUG: Detail header 2 ligne {LineNumber} créé avec l'ID: {DetailId} (AVANT: {BundleBefore}, APRÈS: {BundleAfter})", i, createdDetailId, bundleBefore, bundleAfter);
                     }
                 }
             }
 
+            // ✅ METTRE À JOUR LE STATUT DE LA DÉCLARATION À 2 (EN COURS DE QUALITÉ)
+            try
+            {
+                Logger.LogInformation("=== MISE À JOUR DU STATUT DE LA DÉCLARATION ===");
+                
+                // Récupérer les informations de la déclaration pour la mise à jour
+                var declaration = await Api.Declarations_GetByIdAsync(Model.DeclarationId);
+                
+                var updateDto = new UpdateDeclarationDto
+                {
+                    Id = Model.DeclarationId,
+                    PersonId = declaration.PersonId,
+                    LineId = declaration.LineId,
+                    ProblemId = declaration.ProblemId,
+                    StartDowntime = declaration.StartDowntime,
+                    TmpNumber = declaration.TmpNumber ?? string.Empty
+                };
+                
+                await Api.Declarations_UpdateAsync(Model.DeclarationId, 2, updateDto);
+                Logger.LogInformation("✅ STATUT DÉCLARATION MIS À JOUR: En cours de qualité (2)");
+            }
+            catch (Exception statusEx)
+            {
+                Logger.LogError("⚠️ ERREUR MISE À JOUR STATUT: {Message}", statusEx.Message);
+                // Ne pas bloquer le processus principal
+            }
+            
             Success = "Traçabilité créée avec succès !";
             
             // Redirection après un délai vers la page des actions de maintenance
@@ -290,7 +318,7 @@
         catch (Exception ex)
         {
             Error = $"Erreur lors de la création de la traçabilité: {ex.Message}";
-            Console.WriteLine($"DEBUG: Erreur création traçabilité: {ex.Message}");
+            Logger.LogError("DEBUG: Erreur création traçabilité: {Message}", ex.Message);
         }
         finally
         {

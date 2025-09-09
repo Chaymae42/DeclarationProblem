@@ -176,12 +176,12 @@
                                              class="w-100 mb-2" />
                                 <RadzenRequiredValidator Component="Name" Text="Le nom est requis" />
                                 
-                                <RadzenLabel Text="Client *" />
+                                <RadzenLabel Text="Projet *" />
                                 <RadzenTextBox @bind-Value="newLineForm.Customer" 
                                              Name="Customer" 
-                                             Placeholder="Nom du client" 
+                                             Placeholder="Nom du projet" 
                                              class="w-100 mb-2" />
-                                <RadzenRequiredValidator Component="Customer" Text="Le client est requis" />
+                                <RadzenRequiredValidator Component="Customer" Text="Le projet est requis" />
                                 
                                 <RadzenLabel Text="Chef de ligne *" />
                                 <RadzenDropDown TValue="int" 
@@ -1078,7 +1078,7 @@
     // === GESTION DE L'AFFICHAGE DES LIGNES ===
     private void ShowLineList()
     {
-        Console.WriteLine($"DEBUG: Affichage de la liste des lignes - {lines.Count} lignes disponibles");
+        Logger.LogInformation("DEBUG: Affichage de la liste des lignes - {Count} lignes disponibles", lines.Count);
         showLineList = true;
         lineSearchText = string.Empty;
         StateHasChanged();
@@ -1106,7 +1106,7 @@
     // === GESTION DE L'AFFICHAGE DES PROBLÈMES ===
     private void ShowProblemList()
     {
-        Console.WriteLine($"DEBUG: Affichage de la liste des problèmes - {problems.Count} problèmes disponibles");
+        Logger.LogInformation("DEBUG: Affichage de la liste des problèmes - {Count} problèmes disponibles", problems.Count);
         showProblemList = true;
         problemSearchText = string.Empty;
         StateHasChanged();
@@ -1134,7 +1134,7 @@
     // === GESTION DE L'AFFICHAGE DES TYPES DE DÉFAUTS ===
     private void ShowDefectTypeList()
     {
-        Console.WriteLine($"DEBUG: Affichage de la liste des types de défauts - {defectTypes.Count} types disponibles");
+        Logger.LogInformation("DEBUG: Affichage de la liste des types de défauts - {Count} types disponibles", defectTypes.Count);
         showDefectTypeList = true;
         defectTypeSearchText = string.Empty;
         StateHasChanged();

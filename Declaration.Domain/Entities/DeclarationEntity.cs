@@ -11,8 +11,8 @@ public class DeclarationEntity : BaseEntity
     public string? TMPNumber { get; set; }
     public bool IsDisabled { get; set; } = false;
 
-    // 0 = OK (résolu), 1 = Déclaré, 2 = En maintenance
-    public int Status { get; set; }
+    // 0 = Déclaration faite, 1 = En maintenance, 2 = En cours de qualité, 3 = Résolution terminée
+    public int Status { get; set; } = 0;
 
     // FKs
     public int PersonId { get; set; }
