@@ -41,7 +41,7 @@ public class TraceabilityController : ControllerBase
     {
         if (id != dto.Id) return BadRequest("ID mismatch.");
         var ok = await _mediator.Send(new UpdateTraceabilityHeaderCommand(dto), ct);
-        return ok ? NoContent() : NotFound();
+        return ok ? Ok("En-tête de traçabilité mis à jour avec succès") : NotFound();
     }
 
     // Get header + details
@@ -83,7 +83,7 @@ public class TraceabilityController : ControllerBase
     {
         if (id != dto.Id) return BadRequest("ID mismatch.");
         var ok = await _mediator.Send(new UpdateTraceabilityDetailCommand(dto), ct);
-        return ok ? NoContent() : NotFound();
+        return ok ? Ok("Détail de traçabilité mis à jour avec succès") : NotFound();
     }
 
 

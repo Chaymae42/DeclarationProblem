@@ -63,7 +63,7 @@ public class LinesController : ControllerBase
     {
         if (dto.Id != id) return BadRequest("ID mismatch entre URL et corps.");
         var ok = await _mediator.Send(new UpdateLineCommand(dto), ct);
-        return ok ? NoContent() : NotFound();
+        return ok ? Ok("Ligne mise à jour avec succès") : NotFound();
     }
 
     // DISABLE (soft delete)

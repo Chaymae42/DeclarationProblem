@@ -54,10 +54,15 @@
                 <div class="row g-3">
                     <div class="col-md-3">
                         <RadzenLabel Text="Projet" />
-                        <RadzenTextBox @bind-Value="ClientFilter" 
-                                      Placeholder="Filtrer par projet..."
-                                      Change="@OnClientFilterChanged"
-                                      class="w-100" />
+                        <RadzenDropDown TValue="string?" 
+                                       @bind-Value="ClientFilter" 
+                                       Data="@ClientOptions" 
+                                       TextProperty="Text" 
+                                       ValueProperty="Value"
+                                       Placeholder="Tous les projets"
+                                       AllowClear="true"
+                                       Change="@OnClientFilterChanged"
+                                       class="w-100" />
                     </div>
                     <div class="col-md-3">
                         <RadzenLabel Text="Statut de ligne" />
@@ -73,10 +78,15 @@
                     </div>
                     <div class="col-md-3">
                         <RadzenLabel Text="Ligne" />
-                        <RadzenTextBox @bind-Value="LineFilter" 
-                                      Placeholder="Filtrer par ligne..."
-                                      Change="@OnLineFilterChanged"
-                                      class="w-100" />
+                        <RadzenDropDown TValue="string?" 
+                                       @bind-Value="LineFilter" 
+                                       Data="@LineOptions" 
+                                       TextProperty="Text" 
+                                       ValueProperty="Value"
+                                       Placeholder="Toutes les lignes"
+                                       AllowClear="true"
+                                       Change="@OnLineFilterChanged"
+                                       class="w-100" />
                     </div>
                     <div class="col-md-3">
                         <RadzenLabel Text="Station" />
@@ -223,9 +233,9 @@
     private HashSet<int> ExpandedLines = new(); // Pour suivre quelles lignes sont étendues
     
     // Filtres
-    private string ClientFilter = string.Empty;
+    private string? ClientFilter;
     private string? StatusFilter;
-    private string LineFilter = string.Empty;
+    private string? LineFilter;
     private int? StationFilterId = null;
     
     // Options de statut (tous les statuts)
@@ -236,6 +246,10 @@
         new StatusOption { Value = "2", Text = "🟠 En cours de qualité" },
         new StatusOption { Value = "3", Text = "🟢 Résolution terminée" }
     };
+    
+    // Options pour les filtres dropdown
+    private List<ClientOption> ClientOptions = new();
+    private List<LineOption> LineOptions = new();
 
     protected override async Task OnInitializedAsync()
     {
@@ -305,8 +319,12 @@
                 }
             }
             
-            // Créer le statut de chaque ligne (pour l'affichage des lignes)
-            LineStatuses = lines?.Select(line => new LineStatusInfo
+            // Créer le statut SEULEMENT pour les lignes qui ont des déclarations
+            var linesWithDeclarations = lines?.Where(line => HasDeclarations(line.Id, AllDeclarations)).ToList() ?? new();
+            Logger.LogInformation("Lignes avec déclarations: {LinesWithDeclarationsCount} sur {TotalLinesCount}", 
+                linesWithDeclarations.Count, lines?.Count() ?? 0);
+            
+            LineStatuses = linesWithDeclarations.Select(line => new LineStatusInfo
             {
                 LineId = line.Id,
                 LineName = line.NameLine ?? $"Ligne {line.Id}",
@@ -316,7 +334,10 @@
                 ActiveDeclaration = GetActiveDeclaration(line.Id, AllDeclarations), // Garder pour compatibilité
                 ActiveDeclarations = GetActiveDeclarations(line.Id, AllDeclarations), // Nouvelle liste
                 LastUpdate = DateTime.Now // À remplacer par la vraie date de mise à jour
-            }).ToList() ?? new();
+            }).ToList();
+            
+            // Charger les options pour les filtres dropdown
+            LoadFilterOptions();
             
             ApplyFilters();
         }
@@ -332,6 +353,15 @@
     }
 
 
+
+    // Vérifier si une ligne a des déclarations (actives ou non)
+    private bool HasDeclarations(int lineId, IEnumerable<DeclarationDto>? declarations)
+    {
+        if (declarations == null) return false;
+        
+        // Vérifier s'il y a au moins une déclaration pour cette ligne (même désactivée)
+        return declarations.Any(d => d.LineId == lineId);
+    }
 
     private string GetLineStatus(LineDto line, IEnumerable<DeclarationDto>? declarations)
     {
@@ -423,6 +453,30 @@
     };
 
 
+    // Charger les options pour les filtres dropdown
+    private void LoadFilterOptions()
+    {
+        // Options pour les projets (clients uniques)
+        ClientOptions = LineStatuses
+            .Select(l => l.Customer)
+            .Where(c => !string.IsNullOrEmpty(c))
+            .Distinct()
+            .OrderBy(c => c)
+            .Select(c => new ClientOption { Value = c, Text = c })
+            .ToList();
+        
+        // Options pour les lignes
+        LineOptions = LineStatuses
+            .Select(l => new { l.LineId, l.LineName })
+            .Distinct()
+            .OrderBy(l => l.LineName)
+            .Select(l => new LineOption { Value = l.LineId.ToString(), Text = l.LineName })
+            .ToList();
+        
+        Logger.LogInformation("Options de filtres chargées - Projets: {ClientCount}, Lignes: {LineCount}", 
+            ClientOptions.Count, LineOptions.Count);
+    }
+
     private void ApplyFilters()
     {
         var query = LineStatuses.AsQueryable();
@@ -432,9 +486,7 @@
         
         if (!string.IsNullOrWhiteSpace(ClientFilter))
         {
-            query = query.Where(l => 
-                !string.IsNullOrEmpty(l.Customer) && 
-                l.Customer.Contains(ClientFilter, StringComparison.OrdinalIgnoreCase));
+            query = query.Where(l => l.Customer == ClientFilter);
         }
         
         if (!string.IsNullOrEmpty(StatusFilter))
@@ -444,9 +496,7 @@
         
         if (!string.IsNullOrWhiteSpace(LineFilter))
         {
-            query = query.Where(l => 
-                !string.IsNullOrEmpty(l.LineName) && 
-                l.LineName.Contains(LineFilter, StringComparison.OrdinalIgnoreCase));
+            query = query.Where(l => l.LineId.ToString() == LineFilter);
         }
         
         // Filtre par station: conserver les lignes ayant au moins une déclaration active avec la station choisie
@@ -466,9 +516,9 @@
 
     private void ResetFilters()
     {
-        ClientFilter = string.Empty;
+        ClientFilter = null;
         StatusFilter = null;
-        LineFilter = string.Empty;
+        LineFilter = null;
         StationFilterId = null;
         ApplyFilters();
     }
@@ -544,6 +594,18 @@
     }
 
     public class StatusOption
+    {
+        public string Value { get; set; } = string.Empty;
+        public string Text { get; set; } = string.Empty;
+    }
+
+    public class ClientOption
+    {
+        public string Value { get; set; } = string.Empty;
+        public string Text { get; set; } = string.Empty;
+    }
+
+    public class LineOption
     {
         public string Value { get; set; } = string.Empty;
         public string Text { get; set; } = string.Empty;

@@ -1218,6 +1218,16 @@
                 return;
             }
 
+            // Vérifier si le matricule existe déjà
+            var existingPerson = persons.FirstOrDefault(p => p.Id == matriculeId);
+            if (existingPerson != null)
+            {
+                Error = $"❌ Le matricule {form.Matricule} existe déjà pour {existingPerson.FullName}.";
+                NotificationService.Notify(NotificationSeverity.Error, "Matricule existant", 
+                    $"❌ Le matricule {form.Matricule} existe déjà !", 5000);
+                return;
+            }
+
             var dto = new CreatePersonDto
             {
                 Id = matriculeId, // Utiliser le matricule fourni
@@ -1325,6 +1335,17 @@
     {
         try
         {
+            // Vérifier si le nom de ligne existe déjà
+            var existingLine = lines.FirstOrDefault(l => 
+                l.NameLine?.Equals(form.Name, StringComparison.OrdinalIgnoreCase) == true);
+            if (existingLine != null)
+            {
+                Error = $"❌ La ligne '{form.Name}' existe déjà.";
+                NotificationService.Notify(NotificationSeverity.Error, "Ligne existante", 
+                    $"❌ La ligne '{form.Name}' existe déjà !", 5000);
+                return;
+            }
+
             // Récupérer le nom du team leader sélectionné
             var selectedTeamLeader = teamLeaders.FirstOrDefault(tl => tl.Id == form.TeamLeaderId);
             var teamLeaderName = selectedTeamLeader?.FullName ?? "";
@@ -1400,6 +1421,17 @@
     {
         try
         {
+            // Vérifier si le nom du problème existe déjà
+            var existingProblem = problems.FirstOrDefault(p => 
+                p.NameProb?.Equals(form.NameProb, StringComparison.OrdinalIgnoreCase) == true);
+            if (existingProblem != null)
+            {
+                Error = $"❌ Le problème '{form.NameProb}' existe déjà.";
+                NotificationService.Notify(NotificationSeverity.Error, "Problème existant", 
+                    $"❌ Le problème '{form.NameProb}' existe déjà !", 5000);
+                return;
+            }
+
             var dto = new CreateProblemDto
             {
                 NameProb = form.NameProb
@@ -1469,6 +1501,17 @@
     {
         try
         {
+            // Vérifier si le nom du type de défaut existe déjà
+            var existingDefectType = defectTypes.FirstOrDefault(dt => 
+                dt.Name?.Equals(form.Name, StringComparison.OrdinalIgnoreCase) == true);
+            if (existingDefectType != null)
+            {
+                Error = $"❌ Le type de défaut '{form.Name}' existe déjà.";
+                NotificationService.Notify(NotificationSeverity.Error, "Type de défaut existant", 
+                    $"❌ Le type de défaut '{form.Name}' existe déjà !", 5000);
+                return;
+            }
+
             var dto = new CreateDefectTypeDto
             {
                 Name = form.Name

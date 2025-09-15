@@ -31,7 +31,7 @@ public class ProblemsController : ControllerBase
     {
         if (dto.Id != id) return BadRequest("Id mismatch.");
         var ok = await _mediator.Send(new UpdateProblemCommand(dto), ct);
-        return ok ? NoContent() : NotFound();
+        return ok ? Ok("Problème mis à jour avec succès") : NotFound();
     }
 
     // DISABLE (soft delete)

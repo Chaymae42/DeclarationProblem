@@ -84,7 +84,7 @@ namespace Declaration.API.Controllers
 
             if (id != dto.Id) return BadRequest("ID mismatch entre URL et corps de la requête.");
             var success = await _mediator.Send(new UpdateDeclarationCommand(dto, status), ct);
-            return success ? NoContent() : NotFound();
+            return success ? Ok("Déclaration mise à jour avec succès") : NotFound();
         }
 
         // DISABLE (Soft Delete)
@@ -92,7 +92,7 @@ namespace Declaration.API.Controllers
         public async Task<ActionResult> Disable(int id, CancellationToken ct)
         {
             var success = await _mediator.Send(new DisableDeclarationCommand(id), ct);
-            return success ? NoContent() : NotFound();
+            return success ? Ok("Déclaration désactivée avec succès") : NotFound();
         }
 
         // ⭐⭐⭐ NOUVELLE MÉTHODE : RESOLVE DECLARATION ⭐⭐⭐
