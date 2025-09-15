@@ -41,10 +41,12 @@ public class DeclarationConfiguration : IEntityTypeConfiguration<DeclarationEnti
 
 
 
-        builder.HasOne(x => x.Person)
-            .WithMany(p => p.Declarations)
-            .HasForeignKey(x => x.PersonId)
-            .OnDelete(DeleteBehavior.Restrict);
+        // PersonId sans contrainte de clé étrangère
+        // Permet d'insérer des déclarations avec des PersonId qui n'existent pas dans la table Persons
+        builder.Property(x => x.PersonId)
+            .IsRequired(); // Le PersonId est requis comme valeur, mais pas comme relation
+            
+        // AUCUNE RELATION VERS Person - pas de contrainte FK
 
 
         builder.HasOne(x => x.Line)

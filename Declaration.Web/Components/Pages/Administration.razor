@@ -4,16 +4,18 @@
 @using Declaration.Web.ApiClient
 @using Microsoft.Extensions.Logging
 @using Declaration.Web.Components
+@using Declaration.Web.Services
 @inject ApiClient Api
 @inject NavigationManager Nav
 @inject ILogger<Administration> Logger
 @inject DialogService DialogService
+@inject IAdminSessionService AdminSession
 
 
 <PageTitle>Administration</PageTitle>
 
 <div class="container-fluid">
-    @if (!IsLoggedIn)
+    @if (!AdminSession.IsLoggedIn)
     {
         <!-- Section de login -->
         <div class="row justify-content-center">
@@ -67,7 +69,7 @@
                 <div class="d-flex align-items-center">
                     <span class="text-muted me-3">
                         <i class="bi bi-person-circle me-1"></i>
-                        Connecté en tant que : <strong>@currentUser?.FullName</strong>
+                        Connecté en tant que : <strong>@AdminSession.CurrentUser?.FullName</strong>
                     </span>
                     <RadzenButton Text="Déconnexion" 
                                  Icon="logout" 
@@ -693,6 +695,8 @@
 </div>                  <!-- ferme .container-fluid -->
 
 
+@implements IDisposable
+
 @code {
     private bool Loading = true;
     private string? Error;
@@ -730,9 +734,7 @@
     private string defectTypeSearchText = string.Empty;
     
     // Variables pour le login
-    private bool IsLoggedIn = false;
     private bool LoggingIn = false;
-    private PersonDto? currentUser;
     private LoginModel loginModel = new();
 
     // Propriétés filtrées pour la recherche
@@ -780,7 +782,20 @@
 
     protected override async Task OnInitializedAsync()
     {
+        // S'abonner aux changements de session
+        AdminSession.OnSessionChanged += OnSessionChanged;
         await LoadAllData();
+    }
+
+    private void OnSessionChanged()
+    {
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        // Se désabonner des événements
+        AdminSession.OnSessionChanged -= OnSessionChanged;
     }
 
     protected override async Task OnParametersSetAsync()
@@ -893,9 +908,8 @@
                 return;
             }
 
-            // Login réussi
-            IsLoggedIn = true;
-            currentUser = person;
+            // Login réussi - utiliser le service de session
+            AdminSession.Login(person);
             Error = null;
             Success = $"Bienvenue {person.FullName} !";
             
@@ -915,8 +929,7 @@
 
     private void Logout()
     {
-        IsLoggedIn = false;
-        currentUser = null;
+        AdminSession.Logout();
         loginModel = new();
         Error = null;
         Success = null;

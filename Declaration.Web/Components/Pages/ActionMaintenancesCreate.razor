@@ -233,7 +233,7 @@
         
         // ✅ INITIALISER D'ABORD L'HEURE DE RÉPARATION (heure UTC cohérente)
         var serverTime = DateTime.UtcNow;
-        Model.RepairTimeString = $"{serverTime.Hour:D2}:{serverTime.Minute:D2}";
+        Model.RepairTimeString = $"{serverTime.Hour:D2}:{serverTime.Minute:D2}:{serverTime.Second:D2}";
         Logger.LogInformation("Heure de réparation initialisée avec l'heure UTC: {RepairTimeString}", Model.RepairTimeString);
         
         if (int.TryParse(declarationIdParam, out var declarationId))
@@ -253,7 +253,7 @@
         
         // Initialiser automatiquement l'heure de fin avec l'heure UTC cohérente
         var endTime = DateTime.UtcNow;
-        Model.EndTimeString = $"{endTime.Hour:D2}:{endTime.Minute:D2}";
+        Model.EndTimeString = $"{endTime.Hour:D2}:{endTime.Minute:D2}:{endTime.Second:D2}";
         Logger.LogInformation("Heure de fin initialisée automatiquement: {EndTimeString}", Model.EndTimeString);
         
         // Calculer automatiquement la durée totale d'arrêt
@@ -365,7 +365,7 @@
 
             // Mettre à jour automatiquement l'heure de fin avec l'heure UTC lors de l'enregistrement
             var currentTime = DateTime.UtcNow;
-            Model.EndTimeString = $"{currentTime.Hour:D2}:{currentTime.Minute:D2}";
+            Model.EndTimeString = $"{currentTime.Hour:D2}:{currentTime.Minute:D2}:{currentTime.Second:D2}";
             Logger.LogInformation("Heure de fin mise à jour automatiquement lors de l'enregistrement: {EndTimeString}", Model.EndTimeString);
             
             // ✅ CALCULER AUTOMATIQUEMENT TotalMinutes
@@ -716,7 +716,7 @@
                 // Mettre à jour l'heure de fin si elle existe
                 if (existingAction.EndTime.HasValue)
                 {
-                    Model.EndTimeString = $"{existingAction.EndTime.Value.Hours:D2}:{existingAction.EndTime.Value.Minutes:D2}";
+                    Model.EndTimeString = $"{existingAction.EndTime.Value.Hours:D2}:{existingAction.EndTime.Value.Minutes:D2}:{existingAction.EndTime.Value.Seconds:D2}";
                 }
                 
                 Logger.LogInformation("📝 Formulaire pré-rempli avec les données existantes");

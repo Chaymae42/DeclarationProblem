@@ -58,15 +58,27 @@ public class CreateDeclarationCommandHandler : IRequestHandler<CreateDeclaration
             
             _logger.LogInformation("🔍 HANDLER: Vérification de l'existence des entités...");
 
-        // Vérifier que la personne existe
-        _logger.LogInformation("👤 HANDLER: Recherche de la personne avec ID: {PersonId}", d.PersonId);
+        // Pour la création de déclaration, on accepte n'importe quel matricule
+        // Pas de validation ni de création de personne - PersonId libre
+        _logger.LogInformation("👤 HANDLER: Utilisation du matricule saisi (sans validation): {PersonId}", d.PersonId);
+        
+        // Essayer de récupérer la personne pour les logs, mais continuer même si elle n'existe pas
         var person = await _persons.GetByIdAsync(d.PersonId, ct);
-        if (person == null)
+        if (person != null)
         {
-            _logger.LogError("❌ HANDLER: Personne avec ID {PersonId} introuvable", d.PersonId);
-            throw new ArgumentException($"Matricule introuvable: {d.PersonId}. Veuillez vérifier que cette personne existe dans la base de données.");
+            _logger.LogInformation("✅ HANDLER: Personne existante trouvée - Nom: {FullName}, ID: {Id}", person.FullName, person.Id);
         }
-        _logger.LogInformation("✅ HANDLER: Personne trouvée - Nom: {FullName}, ID: {Id}", person.FullName, person.Id);
+        else
+        {
+            _logger.LogInformation("ℹ️ HANDLER: Matricule {PersonId} non trouvé dans la base, mais accepté pour la déclaration", d.PersonId);
+            // Créer un objet Person temporaire SEULEMENT pour le mapping du résultat (pas sauvegardé)
+            person = new Person 
+            { 
+                Id = d.PersonId, 
+                FullName = $"Matricule {d.PersonId}", 
+                Role = "Non défini" 
+            };
+        }
 
         // Vérifier que la ligne existe
         _logger.LogInformation("🏭 HANDLER: Recherche de la ligne avec ID: {LineId}", d.LineId);

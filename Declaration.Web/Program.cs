@@ -1,5 +1,6 @@
 using Declaration.Web.ApiClient;
 using Declaration.Web.Components;
+using Declaration.Web.Services;
 using Serilog;
 using Radzen;
 
@@ -54,6 +55,9 @@ builder.Services.AddScoped<ApiClient>(sp =>
     var httpClient = httpClientFactory.CreateClient("Api");
     return new ApiClient(apiBase, httpClient);
 });
+
+// Service de session administrateur
+builder.Services.AddSingleton<IAdminSessionService, AdminSessionService>();
 
 builder.Services.AddRadzenComponents();
 

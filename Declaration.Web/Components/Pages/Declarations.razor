@@ -78,6 +78,18 @@
                                       Change="@OnLineFilterChanged"
                                       class="w-100" />
                     </div>
+                    <div class="col-md-3">
+                        <RadzenLabel Text="Station" />
+                        <RadzenDropDown TValue="int?"
+                                       @bind-Value="StationFilterId"
+                                       Data="@Stations"
+                                       TextProperty="Name"
+                                       ValueProperty="Id"
+                                       Placeholder="Toutes les stations"
+                                       AllowClear="true"
+                                       Change="@OnStationFilterChanged"
+                                       class="w-100" />
+                    </div>
                     <div class="col-md-3 d-flex align-items-end">
                         <RadzenButton Text="Réinitialiser" 
                                      Icon="refresh" 
@@ -214,6 +226,7 @@
     private string ClientFilter = string.Empty;
     private string? StatusFilter;
     private string LineFilter = string.Empty;
+    private int? StationFilterId = null;
     
     // Options de statut (tous les statuts)
     private List<StatusOption> StatusOptions = new()
@@ -436,18 +449,27 @@
                 l.LineName.Contains(LineFilter, StringComparison.OrdinalIgnoreCase));
         }
         
+        // Filtre par station: conserver les lignes ayant au moins une déclaration active avec la station choisie
+        if (StationFilterId.HasValue)
+        {
+            var sid = StationFilterId.Value;
+            query = query.Where(l => l.ActiveDeclarations.Any(d => d.StationId == sid));
+        }
+        
         FilteredLineStatuses = query.ToList();
     }
 
     private void OnClientFilterChanged() => ApplyFilters();
     private void OnStatusFilterChanged() => ApplyFilters();
     private void OnLineFilterChanged() => ApplyFilters();
+    private void OnStationFilterChanged() => ApplyFilters();
 
     private void ResetFilters()
     {
         ClientFilter = string.Empty;
         StatusFilter = null;
         LineFilter = string.Empty;
+        StationFilterId = null;
         ApplyFilters();
     }
 

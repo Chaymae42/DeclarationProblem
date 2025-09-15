@@ -491,10 +491,10 @@ namespace Declaration.Infrastructure.Migrations
                         .WithMany("Declarations")
                         .HasForeignKey("LineId1");
 
-                    b.HasOne("Declaration.Domain.Entities.Person", "Person")
+                    b.HasOne("Declaration.Domain.Entities.Person", null)
                         .WithMany("Declarations")
                         .HasForeignKey("PersonId")
-                        .OnDelete(DeleteBehavior.Restrict)
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.HasOne("Declaration.Domain.Entities.Problem", "Problem")
@@ -512,8 +512,6 @@ namespace Declaration.Infrastructure.Migrations
                         .HasForeignKey("StationId");
 
                     b.Navigation("Line");
-
-                    b.Navigation("Person");
 
                     b.Navigation("Problem");
 

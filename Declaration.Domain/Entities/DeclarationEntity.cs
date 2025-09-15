@@ -27,7 +27,7 @@ public class DeclarationEntity : BaseEntity
     
 
     // Navigations
-    public Person Person { get; set; } = default!;
+    // public Person Person { get; set; } = default!; // SUPPRIMÉ - pas de relation FK vers Person
     public Line Line { get; set; } = default!;
     public Problem Problem { get; set; } = default!;
     public Station? Station { get; set; }

@@ -13,7 +13,7 @@ public class DeclarationRepository : BaseRepository<DeclarationEntity>, IDeclara
     public async Task<IReadOnlyList<DeclarationEntity>> GetByLineAsync(int lineId, CancellationToken ct = default)
     {
         return await _db.Set<DeclarationEntity>()
-            .Include(d => d.Person)
+            // .Include(d => d.Person) // SUPPRIMÉ - plus de relation FK vers Person
             .Include(d => d.Line)
             .Include(d => d.Problem)
             .Where(d => d.LineId == lineId && !d.IsDisabled)
@@ -23,7 +23,7 @@ public class DeclarationRepository : BaseRepository<DeclarationEntity>, IDeclara
     public async Task<IReadOnlyList<DeclarationEntity>> GetByPersonAsync(int personId, CancellationToken ct = default)
     {
         return await _db.Set<DeclarationEntity>()
-            .Include(d => d.Person)
+            // .Include(d => d.Person) // SUPPRIMÉ - plus de relation FK vers Person
             .Include(d => d.Line)
             .Include(d => d.Problem)
             .Where(d => d.PersonId == personId && !d.IsDisabled)
@@ -33,7 +33,7 @@ public class DeclarationRepository : BaseRepository<DeclarationEntity>, IDeclara
     public async Task<IReadOnlyList<DeclarationEntity>> GetByProblemAsync(int problemId, CancellationToken ct = default)
     {
         return await _db.Set<DeclarationEntity>()
-            .Include(d => d.Person)
+            // .Include(d => d.Person) // SUPPRIMÉ - plus de relation FK vers Person
             .Include(d => d.Line)
             .Include(d => d.Problem)
             .Where(d => d.ProblemId == problemId && !d.IsDisabled)
