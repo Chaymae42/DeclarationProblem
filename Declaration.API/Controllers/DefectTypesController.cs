@@ -39,7 +39,7 @@ public class DefectTypesController : ControllerBase
     public async Task<IActionResult> Disable(int id, CancellationToken ct)
     {
         var ok = await _mediator.Send(new DisableDefectTypeCommand(id), ct);
-        return ok ? NoContent() : NotFound();
+        return ok ? Ok("Type de défaut désactivé avec succès") : NotFound();
     }
 
     // GET by Id

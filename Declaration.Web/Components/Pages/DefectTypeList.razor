@@ -1,12 +1,15 @@
 @page "/defecttype-list"
+@rendermode InteractiveServer
 @using Radzen
 @using Radzen.Blazor
 @using Declaration.Web.ApiClient
 @using Microsoft.Extensions.Logging
+@using Declaration.Web.Components
 @inject ApiClient Api
 @inject NavigationManager Nav
 @inject DialogService DialogService
 @inject ILogger<DefectTypeList> Logger
+@inject NotificationService NotificationService
 
 <PageTitle>Liste des Types de Défauts</PageTitle>
 
@@ -162,6 +165,11 @@
     private bool showEditModal = false;
     private DefectTypeDto? selectedDefectType;
     private EditDefectTypeForm editForm = new();
+    
+    // Variables pour le dialogue de confirmation
+    private bool showConfirmationDialog = false;
+    private string confirmationMessage = "";
+    private DefectTypeDto? defectTypeToDisable = null;
 
     protected override async Task OnInitializedAsync()
     {
@@ -221,24 +229,69 @@
 
     private async Task DisableDefectType(DefectTypeDto defectType)
     {
+        Logger.LogInformation("🚨 DEFECTTYPELIST: BOUTON CLIQUÉ ! Méthode DisableDefectType appelée pour ID: {DefectTypeId}", defectType.Id);
+        
+        // Stocker le type de défaut à désactiver et afficher le dialogue
+        defectTypeToDisable = defectType;
+        confirmationMessage = $"Êtes-vous sûr de vouloir désactiver {defectType.Name} ?";
+        showConfirmationDialog = true;
+        
+        Logger.LogInformation("💬 DEFECTTYPELIST: Dialogue de confirmation affiché pour {Name}", defectType.Name);
+        StateHasChanged();
+    }
+
+    private async Task ConfirmDisable()
+    {
+        if (defectTypeToDisable == null) return;
+        
+        Logger.LogInformation("✅ DEFECTTYPELIST: Confirmation reçue pour {Name}", defectTypeToDisable.Name);
+        
         try
         {
-            var confirmed = await DialogService.Confirm($"Êtes-vous sûr de vouloir désactiver {defectType.Name} ?", 
-                "Confirmer la désactivation", 
-                new ConfirmOptions() { OkButtonText = "Oui", CancelButtonText = "Non" });
+            Logger.LogInformation("🔄 DEFECTTYPELIST: Appel API DefectTypes_DisableAsync pour ID: {DefectTypeId}", defectTypeToDisable.Id);
             
-            if (confirmed == true)
+            try
             {
-                await Api.DefectTypes_DisableAsync(defectType.Id);
-                await LoadDefectTypes();
-                Success = "Type de défaut désactivé avec succès !";
+                await Api.DefectTypes_DisableAsync(defectTypeToDisable.Id);
+                Logger.LogInformation("✅ DEFECTTYPELIST: API appelée avec succès - Status 200 reçu");
             }
+            catch (Exception apiEx)
+            {
+                Logger.LogError(apiEx, "❌ DEFECTTYPELIST: Erreur API lors de la désactivation - {Message}", apiEx.Message);
+                throw;
+            }
+            
+            // Notification toast de succès
+            NotificationService.Notify(NotificationSeverity.Warning, "Type de défaut désactivé", 
+                $"⚠️ Type de défaut '{defectTypeToDisable.Name}' désactivé avec succès !", 4000);
+            Logger.LogInformation("📢 DEFECTTYPELIST: Notification toast envoyée");
+            
+            Logger.LogInformation("🔄 DEFECTTYPELIST: Rechargement des données...");
+            await LoadDefectTypes();
+            Logger.LogInformation("✅ DEFECTTYPELIST: Données rechargées - {Count} types de défaut visibles", defectTypes.Count);
+            
+            Success = "Type de défaut désactivé avec succès !";
+            Logger.LogInformation("🎉 DEFECTTYPELIST: Désactivation terminée avec succès");
         }
         catch (Exception ex)
         {
-            Logger.LogError(ex, "Erreur lors de la désactivation du type de défaut");
+            Logger.LogError(ex, "❌ DEFECTTYPELIST: Erreur lors de la désactivation du type de défaut ID: {DefectTypeId}", defectTypeToDisable.Id);
             Error = "Erreur lors de la désactivation du type de défaut.";
         }
+        finally
+        {
+            // Nettoyer les variables
+            defectTypeToDisable = null;
+            showConfirmationDialog = false;
+        }
+    }
+
+    private void CancelDisable()
+    {
+        Logger.LogInformation("❌ DEFECTTYPELIST: Désactivation annulée par l'utilisateur");
+        defectTypeToDisable = null;
+        showConfirmationDialog = false;
+        StateHasChanged();
     }
 
     private void GoBack() => Nav.NavigateTo("/administration");
@@ -284,3 +337,10 @@
         public string Name { get; set; } = string.Empty;
     }
 }
+
+<!-- Composant de confirmation personnalisé -->
+<ConfirmationDialog @bind-Visible="showConfirmationDialog" 
+                   Title="Confirmer la désactivation" 
+                   Message="@confirmationMessage"
+                   OnConfirm="ConfirmDisable"
+                   OnCancel="CancelDisable" />

@@ -123,6 +123,7 @@
                         <RadzenLabel Text="Pin/Prob" />
                         <RadzenDropDown TValue="string" 
                                        @bind-Value="Model.ProbeChanged" 
+                                       @bind-Value:after="OnProbeChanged"
                                        Data="@YesNoOptions"
                                        Name="ProbeChanged"
                                        Placeholder="Sélectionner"
@@ -141,26 +142,30 @@
                         <small class="text-muted">Récupéré automatiquement depuis la déclaration</small>
                     </div>
 
-                    <!-- Cavités -->
-                    <div class="col-md-6">
-                        <RadzenLabel Text="Cavités" />
-                        <RadzenTextBox @bind-Value="Model.Cavities" 
-                                      Name="Cavities"
-                                      Placeholder="Cavités"
-                                      class="w-100" />
-                    </div>
+                    <!-- Champs conditionnels - affichés seulement si Pin/Prob = "Oui" -->
+                    @if (Model.ProbeChanged == "Oui")
+                    {
+                        <!-- Cavités -->
+                        <div class="col-md-6">
+                            <RadzenLabel Text="Cavités" />
+                            <RadzenTextBox @bind-Value="Model.Cavities" 
+                                          Name="Cavities"
+                                          Placeholder="Cavités"
+                                          class="w-100" />
+                        </div>
 
-                    <!-- Problème fils changé -->
-                    <div class="col-md-6">
-                        <RadzenLabel Text="Problème fils changé" />
-                        <RadzenDropDown TValue="string" 
-                                       @bind-Value="Model.SonProblemChanged" 
-                                       Data="@YesNoOptions"
-                                       Name="SonProblemChanged"
-                                       Placeholder="Sélectionner"
-                                       AllowClear="true"
-                                       class="w-100" />
-                    </div>
+                        <!-- Problème fils changé -->
+                        <div class="col-md-6">
+                            <RadzenLabel Text="Problème fils changé" />
+                            <RadzenDropDown TValue="string" 
+                                           @bind-Value="Model.SonProblemChanged" 
+                                           Data="@YesNoOptions"
+                                           Name="SonProblemChanged"
+                                           Placeholder="Sélectionner"
+                                           AllowClear="true"
+                                           class="w-100" />
+                        </div>
+                    }
 
                     <!-- Commentaires -->
                     <div class="col-md-12">
@@ -352,6 +357,23 @@
             TotalDowntimeDisplay = "Erreur de calcul";
             StateHasChanged();
         }
+    }
+
+    // Méthode appelée quand l'utilisateur change la valeur de Pin/Prob
+    private void OnProbeChanged()
+    {
+        Logger.LogInformation("Pin/Prob changé vers: {ProbeChanged}", Model.ProbeChanged);
+        
+        // Si Pin/Prob n'est pas "Oui", réinitialiser les champs conditionnels
+        if (Model.ProbeChanged != "Oui")
+        {
+            Model.Cavities = null;
+            Model.SonProblemChanged = null;
+            Logger.LogInformation("Pin/Prob n'est pas 'Oui', réinitialisation des champs conditionnels");
+        }
+        
+        // Forcer la mise à jour de l'interface
+        StateHasChanged();
     }
 
     private async Task HandleSubmit(MaintenanceActionForm args)

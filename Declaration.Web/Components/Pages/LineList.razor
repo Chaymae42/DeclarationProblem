@@ -1,12 +1,15 @@
 @page "/line-list"
+@rendermode InteractiveServer
 @using Radzen
 @using Radzen.Blazor
 @using Declaration.Web.ApiClient
 @using Microsoft.Extensions.Logging
+@using Declaration.Web.Components
 @inject ApiClient Api
 @inject NavigationManager Nav
 @inject DialogService DialogService
 @inject ILogger<LineList> Logger
+@inject NotificationService NotificationService
 
 <PageTitle>Liste des Lignes</PageTitle>
 
@@ -134,9 +137,13 @@
                         
                         <div class="mb-3">
                             <RadzenLabel Text="Projet *" />
-                            <RadzenTextBox @bind-Value="editForm.Customer" 
-                                         Name="Customer" 
-                                         class="w-100" />
+                            <RadzenDropDown @bind-Value="editForm.Customer" 
+                                           Name="Customer"
+                                           Data="@availableProjects" 
+                                           ValueProperty="Value" 
+                                           TextProperty="Text"
+                                           Placeholder="Sélectionnez un projet" 
+                                           class="w-100" />
                             <RadzenRequiredValidator Component="Customer" Text="Le projet est requis" />
                         </div>
                         
@@ -144,6 +151,7 @@
                             <RadzenLabel Text="Chef de ligne *" />
                             <RadzenDropDown TValue="int" 
                                            @bind-Value="editForm.TeamLeaderId" 
+                                           Name="TeamLeaderId"
                                            Data="@teamLeaders"
                                            TextProperty="FullName"
                                            ValueProperty="Id"
@@ -185,10 +193,41 @@
     private bool showEditModal = false;
     private LineDto? selectedLine;
     private EditLineForm editForm = new();
+    
+    // Variables pour le dialogue de confirmation
+    private bool showConfirmationDialog = false;
+    private string confirmationMessage = "";
+    private LineDto? lineToDisable = null;
+    
+    // Options pour les projets
+    private List<ProjectOption> availableProjects = new()
+    {
+        new ProjectOption { Value = "D34", Text = "D34" },
+        new ProjectOption { Value = "P21", Text = "P21" },
+        new ProjectOption { Value = "P24", Text = "P24" },
+        new ProjectOption { Value = "CMP", Text = "CMP" },
+        new ProjectOption { Value = "C84", Text = "C84" },
+        new ProjectOption { Value = "CP4X", Text = "CP4X" },
+        new ProjectOption { Value = "P2QO", Text = "P2QO" },
+        new ProjectOption { Value = "OV64", Text = "OV64" },
+        new ProjectOption { Value = "D85", Text = "D85" }
+    };
 
     protected override async Task OnInitializedAsync()
     {
-        await LoadLines();
+        try
+        {
+            Logger.LogInformation("🚀 LINELIST: Initialisation de la page LineList");
+            await LoadLines();
+            Logger.LogInformation("✅ LINELIST: Page LineList initialisée avec succès");
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "❌ LINELIST: Erreur critique lors de l'initialisation: {Message}", ex.Message);
+            Error = $"Erreur critique: {ex.Message}";
+            Loading = false;
+            StateHasChanged();
+        }
     }
 
     private async Task LoadLines()
@@ -197,6 +236,14 @@
         {
             Loading = true;
             StateHasChanged();
+            
+            // Vérifier que l'API est bien injectée
+            if (Api == null)
+            {
+                throw new InvalidOperationException("ApiClient n'est pas injecté correctement");
+            }
+            
+            Logger.LogInformation("📡 LINELIST: Début du chargement des données depuis l'API");
             
             // Charger les lignes et les personnes en parallèle
             var linesTask = Api.Lines_GetAllAsync();
@@ -265,24 +312,69 @@
 
     private async Task DisableLine(LineDto line)
     {
+        Logger.LogInformation("🚨 LINELIST: BOUTON CLIQUÉ ! Méthode DisableLine appelée pour ID: {LineId}", line.Id);
+        
+        // Stocker la ligne à désactiver et afficher le dialogue
+        lineToDisable = line;
+        confirmationMessage = $"Êtes-vous sûr de vouloir désactiver {line.NameLine} ?";
+        showConfirmationDialog = true;
+        
+        Logger.LogInformation("💬 LINELIST: Dialogue de confirmation affiché pour {NameLine}", line.NameLine);
+        StateHasChanged();
+    }
+
+    private async Task ConfirmDisable()
+    {
+        if (lineToDisable == null) return;
+        
+        Logger.LogInformation("✅ LINELIST: Confirmation reçue pour {NameLine}", lineToDisable.NameLine);
+        
         try
         {
-            var confirmed = await DialogService.Confirm($"Êtes-vous sûr de vouloir désactiver {line.NameLine} ?", 
-                "Confirmer la désactivation", 
-                new ConfirmOptions() { OkButtonText = "Oui", CancelButtonText = "Non" });
+            Logger.LogInformation("🔄 LINELIST: Appel API Lines_DisableAsync pour ID: {LineId}", lineToDisable.Id);
             
-            if (confirmed == true)
+            try
             {
-                await Api.Lines_DisableAsync(line.Id);
-                await LoadLines();
-                Success = "Ligne désactivée avec succès !";
+                await Api.Lines_DisableAsync(lineToDisable.Id);
+                Logger.LogInformation("✅ LINELIST: API appelée avec succès - Status 200 reçu");
             }
+            catch (Exception apiEx)
+            {
+                Logger.LogError(apiEx, "❌ LINELIST: Erreur API lors de la désactivation - {Message}", apiEx.Message);
+                throw;
+            }
+            
+            // Notification toast de succès
+            NotificationService.Notify(NotificationSeverity.Warning, "Ligne désactivée", 
+                $"⚠️ Ligne '{lineToDisable.NameLine}' désactivée avec succès !", 4000);
+            Logger.LogInformation("📢 LINELIST: Notification toast envoyée");
+            
+            Logger.LogInformation("🔄 LINELIST: Rechargement des données...");
+            await LoadLines();
+            Logger.LogInformation("✅ LINELIST: Données rechargées - {Count} lignes visibles", lines.Count);
+            
+            Success = "Ligne désactivée avec succès !";
+            Logger.LogInformation("🎉 LINELIST: Désactivation terminée avec succès");
         }
         catch (Exception ex)
         {
-            Logger.LogError(ex, "Erreur lors de la désactivation de la ligne");
+            Logger.LogError(ex, "❌ LINELIST: Erreur lors de la désactivation de la ligne ID: {LineId}", lineToDisable.Id);
             Error = "Erreur lors de la désactivation de la ligne.";
         }
+        finally
+        {
+            // Nettoyer les variables
+            lineToDisable = null;
+            showConfirmationDialog = false;
+        }
+    }
+
+    private void CancelDisable()
+    {
+        Logger.LogInformation("❌ LINELIST: Désactivation annulée par l'utilisateur");
+        lineToDisable = null;
+        showConfirmationDialog = false;
+        StateHasChanged();
     }
 
     private void GoBack() => Nav.NavigateTo("/administration");
@@ -335,4 +427,17 @@
         public string Customer { get; set; } = string.Empty;
         public int TeamLeaderId { get; set; }
     }
+
+    public class ProjectOption
+    {
+        public string Value { get; set; } = string.Empty;
+        public string Text { get; set; } = string.Empty;
+    }
 }
+
+<!-- Composant de confirmation personnalisé -->
+<ConfirmationDialog @bind-Visible="showConfirmationDialog" 
+                   Title="Confirmer la désactivation" 
+                   Message="@confirmationMessage"
+                   OnConfirm="ConfirmDisable"
+                   OnCancel="CancelDisable" />

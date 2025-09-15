@@ -1,12 +1,15 @@
 @page "/person-list"
+@rendermode InteractiveServer
 @using Radzen
 @using Radzen.Blazor
 @using Declaration.Web.ApiClient
 @using Microsoft.Extensions.Logging
+@using Declaration.Web.Components
 @inject ApiClient Api
 @inject NavigationManager Nav
 @inject DialogService DialogService
 @inject ILogger<PersonList> Logger
+@inject NotificationService NotificationService
 
 <PageTitle>Liste des Personnes</PageTitle>
 
@@ -140,10 +143,13 @@
                         
                         <div class="mb-3">
                             <RadzenLabel Text="Rôle *" />
-                            <RadzenTextBox @bind-Value="editForm.Role" 
-                                         Name="Role" 
-                                         Placeholder="Entrez le rôle" 
-                                         class="w-100" />
+                            <RadzenDropDown @bind-Value="editForm.Role" 
+                                           Name="Role"
+                                           Data="@availableRoles" 
+                                           ValueProperty="Value" 
+                                           TextProperty="Text"
+                                           Placeholder="Sélectionnez un rôle" 
+                                           class="w-100" />
                             <RadzenRequiredValidator Component="Role" Text="Le rôle est requis" />
                         </div>
                         
@@ -179,6 +185,20 @@
     private bool showEditModal = false;
     private PersonDto? selectedPerson;
     private EditPersonForm editForm = new();
+    
+    // Variables pour le dialogue de confirmation
+    private bool showConfirmationDialog = false;
+    private string confirmationMessage = "";
+    private PersonDto? personToDisable = null;
+    
+    // Options pour les rôles
+    private List<RoleOption> availableRoles = new()
+    {
+        new RoleOption { Value = "Administrateur", Text = "Administrateur" },
+        new RoleOption { Value = "Maintenance", Text = "Maintenance" },
+        new RoleOption { Value = "Qualité", Text = "Qualité" },
+        new RoleOption { Value = "Chef de ligne", Text = "Chef de ligne" }
+    };
 
     protected override async Task OnInitializedAsync()
     {
@@ -192,14 +212,25 @@
             Loading = true;
             StateHasChanged();
             
-            persons = (await Api.Persons_GetAllAsync()).ToList();
+            Logger.LogInformation("🔄 PERSONLIST: Chargement des personnes depuis l'API...");
+            var allPersons = await Api.Persons_GetAllAsync();
+            Logger.LogInformation("📊 PERSONLIST: API retourne {Count} personnes (toutes, y compris désactivées)", allPersons.Count());
+            
+            persons = allPersons.ToList();
             FilteredPersons = persons.ToList();
             
-            Logger.LogInformation("Personnes chargées: {Count}", persons.Count);
+            Logger.LogInformation("✅ PERSONLIST: Personnes chargées: {Count} (visibles dans l'interface)", persons.Count);
+            
+            // Log détaillé des personnes pour debug
+            foreach (var p in persons.Take(5)) // Afficher les 5 premières
+            {
+                Logger.LogInformation("👤 PERSONLIST: Personne ID: {Id}, Nom: {Name}, IsDisabled: {IsDisabled}", 
+                    p.Id, p.FullName, "Non disponible dans DTO");
+            }
         }
         catch (Exception ex)
         {
-            Logger.LogError(ex, "Erreur lors du chargement des personnes");
+            Logger.LogError(ex, "❌ PERSONLIST: Erreur lors du chargement des personnes");
             Error = "Erreur lors du chargement des personnes.";
         }
         finally
@@ -242,24 +273,69 @@
 
     private async Task DisablePerson(PersonDto person)
     {
+        Logger.LogInformation("🚨 PERSONLIST: BOUTON CLIQUÉ ! Méthode DisablePerson appelée pour ID: {PersonId}", person.Id);
+        
+        // Stocker la personne à désactiver et afficher le dialogue
+        personToDisable = person;
+        confirmationMessage = $"Êtes-vous sûr de vouloir désactiver {person.FullName} ?";
+        showConfirmationDialog = true;
+        
+        Logger.LogInformation("💬 PERSONLIST: Dialogue de confirmation affiché pour {FullName}", person.FullName);
+        StateHasChanged();
+    }
+
+    private async Task ConfirmDisable()
+    {
+        if (personToDisable == null) return;
+        
+        Logger.LogInformation("✅ PERSONLIST: Confirmation reçue pour {FullName}", personToDisable.FullName);
+        
         try
         {
-            var confirmed = await DialogService.Confirm($"Êtes-vous sûr de vouloir désactiver {person.FullName} ?", 
-                "Confirmer la désactivation", 
-                new ConfirmOptions() { OkButtonText = "Oui", CancelButtonText = "Non" });
+            Logger.LogInformation("🔄 PERSONLIST: Appel API Persons_DisableAsync pour ID: {PersonId}", personToDisable.Id);
             
-            if (confirmed == true)
+            try
             {
-                await Api.Persons_DisableAsync(person.Id);
-                await LoadPersons();
-                Success = "Personne désactivée avec succès !";
+                await Api.Persons_DisableAsync(personToDisable.Id);
+                Logger.LogInformation("✅ PERSONLIST: API appelée avec succès - Status 200 reçu");
             }
+            catch (Exception apiEx)
+            {
+                Logger.LogError(apiEx, "❌ PERSONLIST: Erreur API lors de la désactivation - {Message}", apiEx.Message);
+                throw;
+            }
+            
+            // Notification toast de succès
+            NotificationService.Notify(NotificationSeverity.Warning, "Personne désactivée", 
+                $"⚠️ Personne '{personToDisable.FullName}' désactivée avec succès !", 4000);
+            Logger.LogInformation("📢 PERSONLIST: Notification toast envoyée");
+            
+            Logger.LogInformation("🔄 PERSONLIST: Rechargement des données...");
+            await LoadPersons();
+            Logger.LogInformation("✅ PERSONLIST: Données rechargées - {Count} personnes visibles", persons.Count);
+            
+            Success = "Personne désactivée avec succès !";
+            Logger.LogInformation("🎉 PERSONLIST: Désactivation terminée avec succès");
         }
         catch (Exception ex)
         {
-            Logger.LogError(ex, "Erreur lors de la désactivation de la personne");
+            Logger.LogError(ex, "❌ PERSONLIST: Erreur lors de la désactivation de la personne ID: {PersonId}", personToDisable.Id);
             Error = "Erreur lors de la désactivation de la personne.";
         }
+        finally
+        {
+            // Nettoyer les variables
+            personToDisable = null;
+            showConfirmationDialog = false;
+        }
+    }
+
+    private void CancelDisable()
+    {
+        Logger.LogInformation("❌ PERSONLIST: Désactivation annulée par l'utilisateur");
+        personToDisable = null;
+        showConfirmationDialog = false;
+        StateHasChanged();
     }
 
     private void GoBack() => Nav.NavigateTo("/administration");
@@ -306,4 +382,17 @@
         public string FullName { get; set; } = string.Empty;
         public string Role { get; set; } = string.Empty;
     }
+
+    public class RoleOption
+    {
+        public string Value { get; set; } = string.Empty;
+        public string Text { get; set; } = string.Empty;
+    }
 }
+
+<!-- Composant de confirmation personnalisé -->
+<ConfirmationDialog @bind-Visible="showConfirmationDialog" 
+                   Title="Confirmer la désactivation" 
+                   Message="@confirmationMessage"
+                   OnConfirm="ConfirmDisable"
+                   OnCancel="CancelDisable" />

@@ -71,7 +71,7 @@ public class LinesController : ControllerBase
     public async Task<IActionResult> Disable(int id, CancellationToken ct)
     {
         var ok = await _mediator.Send(new DisableLineCommand(id), ct);
-        return ok ? NoContent() : NotFound();
+        return ok ? Ok("Ligne désactivée avec succès") : NotFound();
     }
 
     // GET by Id

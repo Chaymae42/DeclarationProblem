@@ -39,7 +39,7 @@ public class ProblemsController : ControllerBase
     public async Task<IActionResult> Disable(int id, CancellationToken ct)
     {
         var ok = await _mediator.Send(new DisableProblemCommand(id), ct);
-        return ok ? NoContent() : NotFound();
+        return ok ? Ok("Problème désactivé avec succès") : NotFound();
     }
 
     // GET by Id

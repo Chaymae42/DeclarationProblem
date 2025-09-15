@@ -307,14 +307,9 @@
             }
             else
             {
-                // Si aucune ligne, utiliser des données de test
-                clients = new List<ClientModel>
-                {
-                    new ClientModel { Id = 1, Name = "Renault" },
-                    new ClientModel { Id = 2, Name = "PSA" },
-                    new ClientModel { Id = 3, Name = "Volkswagen" }
-                };
-                Logger.LogWarning("DEBUG: Aucune ligne trouvée, utilisation de données de test");
+                // Si aucune ligne, laisser la liste vide
+                clients = new List<ClientModel>();
+                Logger.LogWarning("DEBUG: Aucune ligne trouvée, liste des clients vide");
             }
             
             Logger.LogDebug("Total clients: {ClientCount}", clients.Count);
@@ -349,14 +344,19 @@
             if (linesResult != null && linesResult.Count > 0)
             {
                 // Extraire les chefs de ligne uniques depuis le champ TeamLeader des lignes
-                // Utiliser l'ID de la ligne comme ID du chef pour maintenir la cohérence
+                // Grouper par nom pour éviter les doublons
                 var uniqueChefs = linesResult
                     .Where(l => !string.IsNullOrEmpty(l.TeamLeader))
-                    .Select(l => new ChefDeLigneModel { Id = l.Id, Name = l.TeamLeader })
+                    .GroupBy(l => l.TeamLeader) // Grouper par nom du chef
+                    .Select((group, index) => new ChefDeLigneModel 
+                    { 
+                        Id = index + 1, // ID unique basé sur l'index
+                        Name = group.Key // Nom du chef (clé du groupe)
+                    })
                     .ToList();
                 
                 chefsDeLigne = uniqueChefs;
-                Logger.LogDebug("Chefs de ligne extraits du champ TeamLeader: {ChefCount}", chefsDeLigne.Count);
+                Logger.LogDebug("Chefs de ligne uniques extraits du champ TeamLeader: {ChefCount}", chefsDeLigne.Count);
                 
                 // Debug: afficher les chefs trouvés
                 foreach (var chef in chefsDeLigne)
@@ -366,14 +366,9 @@
             }
             else
             {
-                // Si aucune ligne, utiliser des données de test
-                chefsDeLigne = new List<ChefDeLigneModel>
-                {
-                    new ChefDeLigneModel { Id = 1, Name = "Michel Dubois - Chef Ligne 1" },
-                    new ChefDeLigneModel { Id = 2, Name = "Sophie Martin - Chef Ligne 2" },
-                    new ChefDeLigneModel { Id = 3, Name = "Pierre Durand - Chef Ligne 3" }
-                };
-                Logger.LogWarning("DEBUG: Aucune ligne trouvée, utilisation de données de test");
+                // Si aucune ligne, laisser la liste vide
+                chefsDeLigne = new List<ChefDeLigneModel>();
+                Logger.LogWarning("DEBUG: Aucune ligne trouvée, liste des chefs de ligne vide");
             }
             
             Logger.LogDebug("Total chefs de ligne: {ChefCount}", chefsDeLigne.Count);
@@ -424,15 +419,10 @@
             }
             else
             {
-                // Si aucune ligne, utiliser des données de test
-                allLignes = new List<LineModel>
-                {
-                    new LineModel { Id = 1, NameLine = "Ligne 1 - Production", Customer = "Renault" },
-                    new LineModel { Id = 2, NameLine = "Ligne 2 - Assemblage", Customer = "PSA" },
-                    new LineModel { Id = 3, NameLine = "Ligne 3 - Test", Customer = "Volkswagen" }
-                };
-                filteredLignes = allLignes.ToList();
-                Logger.LogWarning("Aucune ligne trouvée dans la BD, utilisation de données de test");
+                // Si aucune ligne, laisser la liste vide
+                allLignes = new List<LineModel>();
+                filteredLignes = new List<LineModel>();
+                Logger.LogWarning("Aucune ligne trouvée dans la BD, liste des lignes vide");
             }
             
             Logger.LogDebug("Total lignes: {LigneCount}", allLignes.Count);
@@ -523,13 +513,8 @@
             Error = $"Erreur lors du chargement des stations: {ex.Message}";
             Logger.LogError(ex, "Erreur chargement stations: {ErrorMessage}", ex.Message);
             
-            // En cas d'erreur, ajouter des données de test
-            stations = new List<StationModel>
-            {
-                new StationModel { Id = 1, Name = "Station 1 - Production" },
-                new StationModel { Id = 2, Name = "Station 2 - Assemblage" },
-                new StationModel { Id = 3, Name = "Station 3 - Test" }
-            };
+            // En cas d'erreur, laisser la liste vide
+            stations = new List<StationModel>();
             StateHasChanged();
         }
     }
@@ -548,18 +533,10 @@
                 .Select(p => new ProblemeModel { Id = p.Id, Libelle = p.NameProb ?? $"Problème {p.Id}" })
                 .ToList() ?? new();
 
-            // Ajouter des exemples si l'API ne retourne rien
+            // Si l'API ne retourne rien, laisser la liste vide
             if (problemes.Count == 0)
             {
-                Logger.LogWarning("Aucun problème de l'API, ajout de données de test");
-                problemes.AddRange(new[]
-                {
-                    new ProblemeModel { Id = 1, Libelle = "Arrêt machine - Panne mécanique" },
-                    new ProblemeModel { Id = 2, Libelle = "Arrêt machine - Panne électrique" },
-                    new ProblemeModel { Id = 3, Libelle = "Arrêt machine - Maintenance préventive" },
-                    new ProblemeModel { Id = 4, Libelle = "Arrêt machine - Changement d'outil" },
-                    new ProblemeModel { Id = 5, Libelle = "Arrêt machine - Problème qualité" }
-                });
+                Logger.LogWarning("Aucun problème de l'API, liste des problèmes vide");
             }
             
             Logger.LogDebug("Total problèmes: {ProblemCount}", problemes.Count);
@@ -871,9 +848,6 @@
         StateHasChanged();
     }
 
-
-
-
     private void GoBack() => Nav.NavigateTo("/declarations");
 
     // MÉTHODE DE TEST TEMPORAIRE
@@ -996,4 +970,3 @@
         public string Libelle { get; set; } = string.Empty;
     }
 }
-

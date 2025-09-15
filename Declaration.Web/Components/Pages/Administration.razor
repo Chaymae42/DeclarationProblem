@@ -1,4 +1,5 @@
 @page "/administration"
+@rendermode InteractiveServer
 @using Radzen
 @using Radzen.Blazor
 @using Declaration.Web.ApiClient
@@ -10,6 +11,7 @@
 @inject ILogger<Administration> Logger
 @inject DialogService DialogService
 @inject IAdminSessionService AdminSession
+@inject NotificationService NotificationService
 
 
 <PageTitle>Administration</PageTitle>
@@ -120,10 +122,13 @@
                                 <RadzenRequiredValidator Component="FullName" Text="Le nom est requis" />
                                 
                                 <RadzenLabel Text="Rôle *" />
-                                <RadzenTextBox @bind-Value="newPersonForm.Role" 
-                                             Name="Role" 
-                                             Placeholder="Entrez le rôle" 
-                                             class="w-100 mb-2" />
+                                <RadzenDropDown @bind-Value="newPersonForm.Role" 
+                                               Name="Role"
+                                               Data="@availableRoles" 
+                                               ValueProperty="Value" 
+                                               TextProperty="Text"
+                                               Placeholder="Sélectionnez un rôle" 
+                                               class="w-100 mb-2" />
                                 <RadzenRequiredValidator Component="Role" Text="Le rôle est requis" />
                                 
                                 <RadzenButton Text="Ajouter" 
@@ -179,15 +184,19 @@
                                 <RadzenRequiredValidator Component="Name" Text="Le nom est requis" />
                                 
                                 <RadzenLabel Text="Projet *" />
-                                <RadzenTextBox @bind-Value="newLineForm.Customer" 
-                                             Name="Customer" 
-                                             Placeholder="Nom du projet" 
-                                             class="w-100 mb-2" />
+                                <RadzenDropDown @bind-Value="newLineForm.Customer" 
+                                               Name="Customer"
+                                               Data="@availableProjects" 
+                                               ValueProperty="Value" 
+                                               TextProperty="Text"
+                                               Placeholder="Sélectionnez un projet" 
+                                               class="w-100 mb-2" />
                                 <RadzenRequiredValidator Component="Customer" Text="Le projet est requis" />
                                 
                                 <RadzenLabel Text="Chef de ligne *" />
                                 <RadzenDropDown TValue="int" 
                                                @bind-Value="newLineForm.TeamLeaderId" 
+                                               Name="TeamLeaderId"
                                                Data="@teamLeaders"
                                                TextProperty="FullName"
                                                ValueProperty="Id"
@@ -331,10 +340,13 @@
                             
                             <div class="mb-3">
                                 <RadzenLabel Text="Rôle *" />
-                                <RadzenTextBox @bind-Value="editPersonForm.Role" 
-                                             Name="Role" 
-                                             Placeholder="Entrez le rôle" 
-                                             class="w-100" />
+                                <RadzenDropDown @bind-Value="editPersonForm.Role" 
+                                               Name="Role"
+                                               Data="@availableRoles" 
+                                               ValueProperty="Value" 
+                                               TextProperty="Text"
+                                               Placeholder="Sélectionnez un rôle" 
+                                               class="w-100" />
                                 <RadzenRequiredValidator Component="Role" Text="Le rôle est requis" />
                             </div>
                             
@@ -719,7 +731,28 @@
     private EditProblemForm editProblemForm = new();
     private EditDefectTypeForm editDefectTypeForm = new();
 
-    // Options (plus utilisées pour les rôles - maintenant champ texte libre)
+    // Options pour les rôles
+    private List<RoleOption> availableRoles = new()
+    {
+        new RoleOption { Value = "Administrateur", Text = "Administrateur" },
+        new RoleOption { Value = "Maintenance", Text = "Maintenance" },
+        new RoleOption { Value = "Qualité", Text = "Qualité" },
+        new RoleOption { Value = "Chef de ligne", Text = "Chef de ligne" }
+    };
+
+    // Options pour les projets
+    private List<ProjectOption> availableProjects = new()
+    {
+        new ProjectOption { Value = "D34", Text = "D34" },
+        new ProjectOption { Value = "P21", Text = "P21" },
+        new ProjectOption { Value = "P24", Text = "P24" },
+        new ProjectOption { Value = "CMP", Text = "CMP" },
+        new ProjectOption { Value = "C84", Text = "C84" },
+        new ProjectOption { Value = "CP4X", Text = "CP4X" },
+        new ProjectOption { Value = "P2QO", Text = "P2QO" },
+        new ProjectOption { Value = "OV64", Text = "OV64" },
+        new ProjectOption { Value = "D85", Text = "D85" }
+    };
 
     // Variables pour afficher/masquer les listes
     private bool showLineList = false;
@@ -863,6 +896,7 @@
     {
         Nav.NavigateTo("/line-list");
     }
+
 
     private void GoToProblemList()
     {
@@ -1193,6 +1227,11 @@
             
             // L'API retourne 201 avec l'ID, ce qui est normal
             var result = await Api.Persons_CreateAsync(dto);
+            
+            // Notification de succès
+            NotificationService.Notify(NotificationSeverity.Success, "Personne ajoutée", 
+                $"✅ {form.FullName} (Matricule: {form.Matricule}) ajouté avec succès !", 4000);
+            
             Success = $"Personne ajoutée avec succès ! Matricule: {form.Matricule}";
             newPersonForm = new(); // Réinitialiser le formulaire
             await LoadAllData();
@@ -1200,6 +1239,9 @@
         catch (ApiException apiEx) when (apiEx.StatusCode == 201)
         {
             // Code 201 est normal pour une création réussie
+            NotificationService.Notify(NotificationSeverity.Success, "Personne ajoutée", 
+                $"✅ {form.FullName} (Matricule: {form.Matricule}) ajouté avec succès !", 4000);
+            
             Success = $"Personne ajoutée avec succès ! Matricule: {form.Matricule}";
             newPersonForm = new(); // Réinitialiser le formulaire
             await LoadAllData();
@@ -1216,6 +1258,11 @@
         {
             // Utiliser l'API pour mettre à jour la personne
             await Api.Persons_UpdateAsync(person.Id, person);
+            
+            // Notification de succès
+            NotificationService.Notify(NotificationSeverity.Success, "Personne mise à jour", 
+                $"✅ {person.FullName} mis à jour avec succès !", 4000);
+            
             Success = "Personne mise à jour avec succès !";
             
             // Recharger les données depuis l'API
@@ -1245,17 +1292,30 @@
 
     private async Task TogglePersonStatus(PersonDto person)
     {
+        Logger.LogInformation("🚨 ADMIN: BOUTON CLIQUÉ ! Méthode TogglePersonStatus appelée pour ID: {PersonId}", person.Id);
         try
         {
+            Logger.LogInformation("🔄 ADMIN: Début désactivation personne - ID: {PersonId}, Nom: {FullName}", person.Id, person.FullName);
+            
             // Utiliser l'API pour désactiver la personne
             await Api.Persons_DisableAsync(person.Id);
+            Logger.LogInformation("✅ ADMIN: API Persons_DisableAsync appelée avec succès pour ID: {PersonId}", person.Id);
+            
+            // Notification de succès
+            NotificationService.Notify(NotificationSeverity.Warning, "Personne désactivée", 
+                $"⚠️ {person.FullName} désactivé avec succès !", 4000);
+            Logger.LogInformation("📢 ADMIN: Notification envoyée pour désactivation personne");
+            
             Success = $"Personne '{person.FullName}' désactivée avec succès !";
             
             // Recharger les données depuis l'API
+            Logger.LogInformation("🔄 ADMIN: Rechargement des données après désactivation personne");
             await LoadAllData();
+            Logger.LogInformation("✅ ADMIN: Données rechargées après désactivation personne");
         }
         catch (Exception ex)
         {
+            Logger.LogError(ex, "❌ ADMIN: Erreur lors de la désactivation personne ID: {PersonId}", person.Id);
             Error = $"Erreur lors de la désactivation: {ex.Message}";
         }
     }
@@ -1276,6 +1336,11 @@
                 Customer = form.Customer
             };
             await Api.Lines_CreateAsync(dto);
+            
+            // Notification de succès
+            NotificationService.Notify(NotificationSeverity.Success, "Ligne ajoutée", 
+                $"✅ Ligne '{form.Name}' ajoutée avec succès !", 4000);
+            
             Success = "Ligne ajoutée avec succès !";
             newLineForm = new(); // Réinitialiser le formulaire
             await LoadAllData();
@@ -1304,14 +1369,28 @@
 
     private async Task ToggleLineStatus(LineDto line)
     {
+        Logger.LogInformation("🚨 ADMIN: BOUTON CLIQUÉ ! Méthode ToggleLineStatus appelée pour ID: {LineId}", line.Id);
         try
         {
+            Logger.LogInformation("🔄 ADMIN: Début désactivation ligne - ID: {LineId}, Nom: {NameLine}", line.Id, line.NameLine);
+            
             await Api.Lines_DisableAsync(line.Id);
+            Logger.LogInformation("✅ ADMIN: API Lines_DisableAsync appelée avec succès pour ID: {LineId}", line.Id);
+            
+            // Notification de succès
+            NotificationService.Notify(NotificationSeverity.Warning, "Ligne désactivée", 
+                $"⚠️ Ligne '{line.NameLine}' désactivée avec succès !", 4000);
+            Logger.LogInformation("📢 ADMIN: Notification envoyée pour désactivation ligne");
+            
             Success = $"Ligne '{line.NameLine}' désactivée avec succès !";
+            
+            Logger.LogInformation("🔄 ADMIN: Rechargement des données après désactivation ligne");
             await LoadAllData();
+            Logger.LogInformation("✅ ADMIN: Données rechargées après désactivation ligne");
         }
         catch (Exception ex)
         {
+            Logger.LogError(ex, "❌ ADMIN: Erreur lors de la désactivation ligne ID: {LineId}", line.Id);
             Error = $"Erreur lors de la modification du statut: {ex.Message}";
         }
     }
@@ -1326,6 +1405,11 @@
                 NameProb = form.NameProb
             };
             await Api.Problems_CreateAsync(dto);
+            
+            // Notification de succès
+            NotificationService.Notify(NotificationSeverity.Success, "Problème ajouté", 
+                $"✅ Problème '{form.NameProb}' ajouté avec succès !", 4000);
+            
             Success = "Problème ajouté avec succès !";
             newProblemForm = new(); // Réinitialiser le formulaire
             await LoadAllData();
@@ -1354,14 +1438,28 @@
 
     private async Task ToggleProblemStatus(ProblemDto problem)
     {
+        Logger.LogInformation("🚨 ADMIN: BOUTON CLIQUÉ ! Méthode ToggleProblemStatus appelée pour ID: {ProblemId}", problem.Id);
         try
         {
+            Logger.LogInformation("🔄 ADMIN: Début désactivation problème - ID: {ProblemId}, Nom: {NameProb}", problem.Id, problem.NameProb);
+            
             await Api.Problems_DisableAsync(problem.Id);
+            Logger.LogInformation("✅ ADMIN: API Problems_DisableAsync appelée avec succès pour ID: {ProblemId}", problem.Id);
+            
+            // Notification de succès
+            NotificationService.Notify(NotificationSeverity.Warning, "Problème désactivé", 
+                $"⚠️ Problème '{problem.NameProb}' désactivé avec succès !", 4000);
+            Logger.LogInformation("📢 ADMIN: Notification envoyée pour désactivation problème");
+            
             Success = $"Problème '{problem.NameProb}' désactivé avec succès !";
+            
+            Logger.LogInformation("🔄 ADMIN: Rechargement des données après désactivation problème");
             await LoadAllData();
+            Logger.LogInformation("✅ ADMIN: Données rechargées après désactivation problème");
         }
         catch (Exception ex)
         {
+            Logger.LogError(ex, "❌ ADMIN: Erreur lors de la désactivation problème ID: {ProblemId}", problem.Id);
             Error = $"Erreur lors de la modification du statut: {ex.Message}";
         }
     }
@@ -1376,6 +1474,11 @@
                 Name = form.Name
             };
             await Api.DefectTypes_CreateAsync(dto);
+            
+            // Notification de succès
+            NotificationService.Notify(NotificationSeverity.Success, "Type de défaut ajouté", 
+                $"✅ Type de défaut '{form.Name}' ajouté avec succès !", 4000);
+            
             Success = "Type de défaut ajouté avec succès !";
             newDefectTypeForm = new(); // Réinitialiser le formulaire
             await LoadAllData();
@@ -1404,14 +1507,28 @@
 
     private async Task ToggleDefectTypeStatus(DefectTypeDto defectType)
     {
+        Logger.LogInformation("🚨 ADMIN: BOUTON CLIQUÉ ! Méthode ToggleDefectTypeStatus appelée pour ID: {DefectTypeId}", defectType.Id);
         try
         {
+            Logger.LogInformation("🔄 ADMIN: Début désactivation type de défaut - ID: {DefectTypeId}, Nom: {Name}", defectType.Id, defectType.Name);
+            
             await Api.DefectTypes_DisableAsync(defectType.Id);
+            Logger.LogInformation("✅ ADMIN: API DefectTypes_DisableAsync appelée avec succès pour ID: {DefectTypeId}", defectType.Id);
+            
+            // Notification de succès
+            NotificationService.Notify(NotificationSeverity.Warning, "Type de défaut désactivé", 
+                $"⚠️ Type de défaut '{defectType.Name}' désactivé avec succès !", 4000);
+            Logger.LogInformation("📢 ADMIN: Notification envoyée pour désactivation type de défaut");
+            
             Success = $"Type de défaut '{defectType.Name}' désactivé avec succès !";
+            
+            Logger.LogInformation("🔄 ADMIN: Rechargement des données après désactivation type de défaut");
             await LoadAllData();
+            Logger.LogInformation("✅ ADMIN: Données rechargées après désactivation type de défaut");
         }
         catch (Exception ex)
         {
+            Logger.LogError(ex, "❌ ADMIN: Erreur lors de la désactivation type de défaut ID: {DefectTypeId}", defectType.Id);
             Error = $"Erreur lors de la modification du statut: {ex.Message}";
         }
     }
@@ -1470,5 +1587,17 @@
     public class LoginModel
     {
         public string Matricule { get; set; } = string.Empty;
+    }
+
+    public class RoleOption
+    {
+        public string Value { get; set; } = string.Empty;
+        public string Text { get; set; } = string.Empty;
+    }
+
+    public class ProjectOption
+    {
+        public string Value { get; set; } = string.Empty;
+        public string Text { get; set; } = string.Empty;
     }
 }

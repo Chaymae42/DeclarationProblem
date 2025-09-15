@@ -1,12 +1,15 @@
 @page "/problem-list"
+@rendermode InteractiveServer
 @using Radzen
 @using Radzen.Blazor
 @using Declaration.Web.ApiClient
 @using Microsoft.Extensions.Logging
+@using Declaration.Web.Components
 @inject ApiClient Api
 @inject NavigationManager Nav
 @inject DialogService DialogService
 @inject ILogger<ProblemList> Logger
+@inject NotificationService NotificationService
 
 <PageTitle>Liste des Problèmes</PageTitle>
 
@@ -162,6 +165,11 @@
     private bool showEditModal = false;
     private ProblemDto? selectedProblem;
     private EditProblemForm editForm = new();
+    
+    // Variables pour le dialogue de confirmation
+    private bool showConfirmationDialog = false;
+    private string confirmationMessage = "";
+    private ProblemDto? problemToDisable = null;
 
     protected override async Task OnInitializedAsync()
     {
@@ -221,24 +229,69 @@
 
     private async Task DisableProblem(ProblemDto problem)
     {
+        Logger.LogInformation("🚨 PROBLEMLIST: BOUTON CLIQUÉ ! Méthode DisableProblem appelée pour ID: {ProblemId}", problem.Id);
+        
+        // Stocker le problème à désactiver et afficher le dialogue
+        problemToDisable = problem;
+        confirmationMessage = $"Êtes-vous sûr de vouloir désactiver {problem.NameProb} ?";
+        showConfirmationDialog = true;
+        
+        Logger.LogInformation("💬 PROBLEMLIST: Dialogue de confirmation affiché pour {NameProb}", problem.NameProb);
+        StateHasChanged();
+    }
+
+    private async Task ConfirmDisable()
+    {
+        if (problemToDisable == null) return;
+        
+        Logger.LogInformation("✅ PROBLEMLIST: Confirmation reçue pour {NameProb}", problemToDisable.NameProb);
+        
         try
         {
-            var confirmed = await DialogService.Confirm($"Êtes-vous sûr de vouloir désactiver {problem.NameProb} ?", 
-                "Confirmer la désactivation", 
-                new ConfirmOptions() { OkButtonText = "Oui", CancelButtonText = "Non" });
+            Logger.LogInformation("🔄 PROBLEMLIST: Appel API Problems_DisableAsync pour ID: {ProblemId}", problemToDisable.Id);
             
-            if (confirmed == true)
+            try
             {
-                await Api.Problems_DisableAsync(problem.Id);
-                await LoadProblems();
-                Success = "Problème désactivé avec succès !";
+                await Api.Problems_DisableAsync(problemToDisable.Id);
+                Logger.LogInformation("✅ PROBLEMLIST: API appelée avec succès - Status 200 reçu");
             }
+            catch (Exception apiEx)
+            {
+                Logger.LogError(apiEx, "❌ PROBLEMLIST: Erreur API lors de la désactivation - {Message}", apiEx.Message);
+                throw;
+            }
+            
+            // Notification toast de succès
+            NotificationService.Notify(NotificationSeverity.Warning, "Problème désactivé", 
+                $"⚠️ Problème '{problemToDisable.NameProb}' désactivé avec succès !", 4000);
+            Logger.LogInformation("📢 PROBLEMLIST: Notification toast envoyée");
+            
+            Logger.LogInformation("🔄 PROBLEMLIST: Rechargement des données...");
+            await LoadProblems();
+            Logger.LogInformation("✅ PROBLEMLIST: Données rechargées - {Count} problèmes visibles", problems.Count);
+            
+            Success = "Problème désactivé avec succès !";
+            Logger.LogInformation("🎉 PROBLEMLIST: Désactivation terminée avec succès");
         }
         catch (Exception ex)
         {
-            Logger.LogError(ex, "Erreur lors de la désactivation du problème");
+            Logger.LogError(ex, "❌ PROBLEMLIST: Erreur lors de la désactivation du problème ID: {ProblemId}", problemToDisable.Id);
             Error = "Erreur lors de la désactivation du problème.";
         }
+        finally
+        {
+            // Nettoyer les variables
+            problemToDisable = null;
+            showConfirmationDialog = false;
+        }
+    }
+
+    private void CancelDisable()
+    {
+        Logger.LogInformation("❌ PROBLEMLIST: Désactivation annulée par l'utilisateur");
+        problemToDisable = null;
+        showConfirmationDialog = false;
+        StateHasChanged();
     }
 
     private void GoBack() => Nav.NavigateTo("/administration");
@@ -283,3 +336,10 @@
         public string NameProb { get; set; } = string.Empty;
     }
 }
+
+<!-- Composant de confirmation personnalisé -->
+<ConfirmationDialog @bind-Visible="showConfirmationDialog" 
+                   Title="Confirmer la désactivation" 
+                   Message="@confirmationMessage"
+                   OnConfirm="ConfirmDisable"
+                   OnCancel="CancelDisable" />
