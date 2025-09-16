@@ -197,7 +197,7 @@
                                 <RadzenDropDown TValue="int" 
                                                @bind-Value="newLineForm.TeamLeaderId" 
                                                Name="TeamLeaderId"
-                                               Data="@teamLeaders"
+                                               Data="@(new List<PersonDto>())"
                                                TextProperty="FullName"
                                                ValueProperty="Id"
                                                Placeholder="Sélectionner un chef de ligne..."
@@ -299,6 +299,47 @@
         </div>
     </div>
 
+    <!-- Section 5: Gestion des Projets -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-header">
+                    <h5><i class="bi bi-folder me-2"></i> Gestion des Projets</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <h6>Gestion des Projets</h6>
+                            <div class="d-grid gap-2">
+                                <RadzenButton Text="Liste des projets" 
+                                             Icon="list" 
+                                             ButtonStyle="ButtonStyle.Info" 
+                                             Click="@GoToProjetList" 
+                                             class="w-100" />
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <h6>Ajouter un Projet</h6>
+                            <RadzenTemplateForm TItem="ProjetForm" Data="@newProjetForm" Submit="@AddProjet">
+                                <RadzenTextBox @bind-Value="newProjetForm.Name" 
+                                             Name="Name" 
+                                             Placeholder="Nom du projet" 
+                                             class="w-100 mb-2" />
+                                <RadzenRequiredValidator Component="Name" Text="Le nom est requis" />
+                                
+                                <RadzenButton Text="Ajouter" 
+                                             Icon="add" 
+                                             ButtonStyle="ButtonStyle.Success" 
+                                             ButtonType="ButtonType.Submit" 
+                                             class="w-100" />
+                            </RadzenTemplateForm>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
 
 
 <!-- Modal de modification des Personnes -->
@@ -320,7 +361,7 @@
                             <RadzenLabel Text="Sélectionner la personne à modifier *" />
                             <RadzenDropDown TValue="int" 
                                            @bind-Value="editPersonForm.SelectedPersonId" 
-                                           Data="@persons"
+                                           Data="@(new List<PersonDto>())"
                                            TextProperty="FullName"
                                            ValueProperty="Id"
                                            Placeholder="Choisir une personne..."
@@ -389,7 +430,7 @@
                             <RadzenLabel Text="Sélectionner la ligne à modifier *" />
                             <RadzenDropDown TValue="int" 
                                            @bind-Value="editLineForm.SelectedLineId" 
-                                           Data="@lines"
+                                           Data="@(new List<LineDto>())"
                                            TextProperty="NameLine"
                                            ValueProperty="Id"
                                            Placeholder="Choisir une ligne..."
@@ -505,7 +546,7 @@
                             <RadzenLabel Text="Sélectionner le problème à modifier *" />
                             <RadzenDropDown TValue="int" 
                                            @bind-Value="editProblemForm.SelectedProblemId" 
-                                           Data="@problems"
+                                           Data="@(new List<ProblemDto>())"
                                            TextProperty="Name"
                                            ValueProperty="Id"
                                            Placeholder="Choisir un problème..."
@@ -621,7 +662,7 @@
                             <RadzenLabel Text="Sélectionner le type de défaut à modifier *" />
                             <RadzenDropDown TValue="int" 
                                            @bind-Value="editDefectTypeForm.SelectedDefectTypeId" 
-                                           Data="@defectTypes"
+                                           Data="@(new List<DefectTypeDto>())"
                                            TextProperty="Name"
                                            ValueProperty="Id"
                                            Placeholder="Choisir un type de défaut..."
@@ -649,6 +690,64 @@
                                              Icon="cancel" 
                                              ButtonStyle="ButtonStyle.Light" 
                                              Click="@CloseEditDefectTypeModal" 
+                                             class="flex-fill" />
+                            </div>
+                        }
+                    </RadzenTemplateForm>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- Modal de modification des Projets -->
+@if (showEditProjetModal)
+{
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5><i class="bi bi-folder me-2"></i> Modifier un Projet</h5>
+                    <RadzenButton Text="Fermer" 
+                                 Icon="close" 
+                                 ButtonStyle="ButtonStyle.Light" 
+                                 Click="@CloseEditProjetModal" />
+                </div>
+                <div class="card-body">
+                    <RadzenTemplateForm TItem="EditProjetForm" Data="@editProjetForm" Submit="@UpdateProjetFromModal">
+                        <div class="mb-3">
+                            <RadzenLabel Text="Sélectionner le projet à modifier *" />
+                            <RadzenDropDown TValue="int" 
+                                           @bind-Value="editProjetForm.SelectedProjetId" 
+                                           Data="@(new List<ProjetDto>())"
+                                           TextProperty="Name"
+                                           ValueProperty="Id"
+                                           Placeholder="Sélectionner un projet..."
+                                           class="w-100 mb-2" />
+                            <RadzenRequiredValidator Component="SelectedProjetId" Text="Le projet est requis" />
+                        </div>
+                        
+                        @if (editProjetForm.SelectedProjetId > 0)
+                        {
+                            <div class="mb-3">
+                                <RadzenLabel Text="Nom du projet *" />
+                                <RadzenTextBox @bind-Value="editProjetForm.Name" 
+                                             Name="Name" 
+                                             Placeholder="Nom du projet" 
+                                             class="w-100 mb-2" />
+                                <RadzenRequiredValidator Component="Name" Text="Le nom du projet est requis" />
+                            </div>
+                            
+                            <div class="d-flex gap-2">
+                                <RadzenButton Text="Mettre à jour" 
+                                             Icon="save" 
+                                             ButtonStyle="ButtonStyle.Success" 
+                                             ButtonType="ButtonType.Submit" 
+                                             class="flex-fill" />
+                                <RadzenButton Text="Annuler" 
+                                             Icon="cancel" 
+                                             ButtonStyle="ButtonStyle.Light" 
+                                             Click="@CloseEditProjetModal" 
                                              class="flex-fill" />
                             </div>
                         }
@@ -702,6 +801,7 @@
     </div>              <!-- /.row mb-4 -->
 }                       <!-- ferme l'IF showDefectTypeList -->
 
+
 }                       <!-- ferme le else de: @if (!IsLoggedIn) { ... } else { ... } -->
 
 </div>                  <!-- ferme .container-fluid -->
@@ -720,39 +820,25 @@
     private List<ProblemDto> problems = new();
     private List<DefectTypeDto> defectTypes = new();
     private List<PersonDto> teamLeaders = new();
+    private List<ProjetDto> projets = new();
 
     // Formulaires
     private PersonForm newPersonForm = new();
     private LineForm newLineForm = new();
     private ProblemForm newProblemForm = new();
     private DefectTypeForm newDefectTypeForm = new();
+    private ProjetForm newProjetForm = new();
     private EditPersonForm editPersonForm = new();
     private EditLineForm editLineForm = new();
     private EditProblemForm editProblemForm = new();
     private EditDefectTypeForm editDefectTypeForm = new();
+    private EditProjetForm editProjetForm = new();
 
-    // Options pour les rôles
-    private List<RoleOption> availableRoles = new()
-    {
-        new RoleOption { Value = "Administrateur", Text = "Administrateur" },
-        new RoleOption { Value = "Maintenance", Text = "Maintenance" },
-        new RoleOption { Value = "Qualité", Text = "Qualité" },
-        new RoleOption { Value = "Chef de ligne", Text = "Chef de ligne" }
-    };
+    // Options pour les rôles (vide pour ne pas afficher de suggestions)
+    private List<RoleOption> availableRoles = new();
 
-    // Options pour les projets
-    private List<ProjectOption> availableProjects = new()
-    {
-        new ProjectOption { Value = "D34", Text = "D34" },
-        new ProjectOption { Value = "P21", Text = "P21" },
-        new ProjectOption { Value = "P24", Text = "P24" },
-        new ProjectOption { Value = "CMP", Text = "CMP" },
-        new ProjectOption { Value = "C84", Text = "C84" },
-        new ProjectOption { Value = "CP4X", Text = "CP4X" },
-        new ProjectOption { Value = "P2QO", Text = "P2QO" },
-        new ProjectOption { Value = "OV64", Text = "OV64" },
-        new ProjectOption { Value = "D85", Text = "D85" }
-    };
+    // Options pour les projets (chargées dynamiquement)
+    private List<ProjectOption> availableProjects = new();
 
     // Variables pour afficher/masquer les listes
     private bool showLineList = false;
@@ -762,9 +848,11 @@
     private bool showEditLineModal = false;
     private bool showEditProblemModal = false;
     private bool showEditDefectTypeModal = false;
+    private bool showEditProjetModal = false;
     private string lineSearchText = string.Empty;
     private string problemSearchText = string.Empty;
     private string defectTypeSearchText = string.Empty;
+
     
     // Variables pour le login
     private bool LoggingIn = false;
@@ -852,15 +940,17 @@
             var linesTask = Api.Lines_GetAllAsync();
             var problemsTask = Api.Problems_GetAllAsync();
             var defectTypesTask = Api.DefectTypes_GetAllAsync();
+            var projetsTask = Api.Projets_GetAllAsync();
 
             Logger.LogInformation("Tâches créées, attente des résultats...");
-            await Task.WhenAll(personsTask, linesTask, problemsTask, defectTypesTask);
+            await Task.WhenAll(personsTask, linesTask, problemsTask, defectTypesTask, projetsTask);
             Logger.LogInformation("Toutes les tâches terminées");
 
             persons = (await personsTask).ToList();
             lines = (await linesTask).ToList();
             problems = (await problemsTask).ToList();
             defectTypes = (await defectTypesTask).ToList();
+            projets = (await projetsTask).ToList();
             
             // Filtrer les team leaders (personnes avec le rôle "Team Leader" ou similaire)
             teamLeaders = persons.Where(p => 
@@ -869,8 +959,11 @@
                 p.Role.Contains("Superviseur", StringComparison.OrdinalIgnoreCase)
             ).ToList();
 
-            Logger.LogInformation("Données chargées - Personnes: {PersonsCount}, Lignes: {LinesCount}, Problèmes: {ProblemsCount}, Types: {DefectTypesCount}", 
-                persons.Count, lines.Count, problems.Count, defectTypes.Count);
+            // Charger les options de projets (vide pour ne pas afficher de suggestions)
+            availableProjects = new List<ProjectOption>();
+
+            Logger.LogInformation("Données chargées - Personnes: {PersonsCount}, Lignes: {LinesCount}, Problèmes: {ProblemsCount}, Types: {DefectTypesCount}, Projets: {ProjetsCount}", 
+                persons.Count, lines.Count, problems.Count, defectTypes.Count, projets.Count);
         }
         catch (Exception ex)
         {
@@ -906,6 +999,11 @@
     private void GoToDefectTypeList()
     {
         Nav.NavigateTo("/defecttype-list");
+    }
+
+    private void GoToProjetList()
+    {
+        Nav.NavigateTo("/projet-list");
     }
 
     // === GESTION DU LOGIN ===
@@ -1185,6 +1283,15 @@
         showDefectTypeList = true;
         defectTypeSearchText = string.Empty;
         StateHasChanged();
+    }
+
+
+    private void CloseEditProjetModal()
+    {
+        Logger.LogInformation("🚨 ADMIN: BOUTON CLIQUÉ ! Méthode CloseEditProjetModal appelée");
+        showEditProjetModal = false;
+        editProjetForm = new();
+        Logger.LogInformation("✅ ADMIN: Modal d'édition projet fermé");
     }
 
     private void CloseDefectTypeList()
@@ -1496,6 +1603,142 @@
         }
     }
 
+    // === GESTION DES PROJETS ===
+    private async Task AddProjet(ProjetForm form)
+    {
+        Logger.LogInformation("🚨 ADMIN: BOUTON CLIQUÉ ! Méthode AddProjet appelée pour le projet: {ProjetName}", form.Name);
+        try
+        {
+            Logger.LogInformation("🔄 ADMIN: Début ajout projet - Nom: {ProjetName}", form.Name);
+            
+            // Vérifier si le nom du projet existe déjà
+            var existingProjet = projets.FirstOrDefault(p => 
+                p.Name?.Equals(form.Name, StringComparison.OrdinalIgnoreCase) == true);
+            if (existingProjet != null)
+            {
+                Logger.LogWarning("⚠️ ADMIN: Tentative d'ajout d'un projet existant - Nom: {ProjetName}", form.Name);
+                Error = $"❌ Le projet '{form.Name}' existe déjà.";
+                NotificationService.Notify(NotificationSeverity.Error, "Projet existant", 
+                    $"❌ Le projet '{form.Name}' existe déjà !", 5000);
+                return;
+            }
+
+            var dto = new CreateProjetDto
+            {
+                Name = form.Name
+            };
+            
+            Logger.LogInformation("📤 ADMIN: Appel API Projets_CreateAsync pour le projet: {ProjetName}", form.Name);
+            try
+            {
+                await Api.Projets_CreateAsync(dto);
+                Logger.LogInformation("✅ ADMIN: API Projets_CreateAsync appelée avec succès pour le projet: {ProjetName}", form.Name);
+            }
+            catch (ApiException ex) when (ex.StatusCode == 201)
+            {
+                // Code 201 est normal pour une création, on continue
+                Logger.LogInformation("✅ ADMIN: Code 201 reçu (normal pour création) pour le projet: {ProjetName}", form.Name);
+            }
+            
+            // Notification de succès
+            NotificationService.Notify(NotificationSeverity.Success, "Projet ajouté", 
+                $"✅ Projet '{form.Name}' ajouté avec succès !", 4000);
+            Logger.LogInformation("📢 ADMIN: Notification envoyée pour ajout projet");
+            
+            Success = "Projet ajouté avec succès !";
+            newProjetForm = new(); // Réinitialiser le formulaire
+            Logger.LogInformation("🔄 ADMIN: Rechargement des données après ajout projet");
+            await LoadAllData();
+            Logger.LogInformation("✅ ADMIN: Données rechargées après ajout projet");
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "❌ ADMIN: Erreur lors de l'ajout du projet: {ProjetName}", form.Name);
+            Error = $"Erreur lors de l'ajout du projet: {ex.Message}";
+        }
+    }
+
+    private void EditProjet(ProjetDto projet)
+    {
+        Logger.LogInformation("🚨 ADMIN: BOUTON CLIQUÉ ! Méthode EditProjet appelée pour ID: {ProjetId}", projet.Id);
+        Logger.LogInformation("🔄 ADMIN: Début édition projet - ID: {ProjetId}, Nom: {ProjetName}", projet.Id, projet.Name);
+        
+        // Ouvrir le modal d'édition
+        showEditProjetModal = true;
+        
+        // Pré-remplir le formulaire avec les données du projet
+        editProjetForm = new EditProjetForm
+        {
+            SelectedProjetId = projet.Id,
+            Name = projet.Name
+        };
+        
+        Logger.LogInformation("✅ ADMIN: Modal d'édition ouvert pour le projet: {ProjetName}", projet.Name);
+        StateHasChanged();
+    }
+
+    private async Task UpdateProjetFromModal(EditProjetForm form)
+    {
+        Logger.LogInformation("🚨 ADMIN: BOUTON CLIQUÉ ! Méthode UpdateProjetFromModal appelée pour ID: {ProjetId}", form.SelectedProjetId);
+        try
+        {
+            Logger.LogInformation("🔄 ADMIN: Début mise à jour projet - ID: {ProjetId}, Nouveau nom: {ProjetName}", form.SelectedProjetId, form.Name);
+            
+            var projetToUpdate = new ProjetDto
+            {
+                Id = form.SelectedProjetId,
+                Name = form.Name
+            };
+            
+            Logger.LogInformation("📤 ADMIN: Appel API Projets_UpdateAsync pour le projet ID: {ProjetId}", form.SelectedProjetId);
+            await Api.Projets_UpdateAsync(form.SelectedProjetId, projetToUpdate);
+            Logger.LogInformation("✅ ADMIN: API Projets_UpdateAsync appelée avec succès pour le projet ID: {ProjetId}", form.SelectedProjetId);
+            
+            Success = "Projet mis à jour avec succès !";
+            showEditProjetModal = false;
+            Logger.LogInformation("📢 ADMIN: Notification envoyée pour mise à jour projet");
+            
+            Logger.LogInformation("🔄 ADMIN: Rechargement des données après mise à jour projet");
+            await LoadAllData();
+            Logger.LogInformation("✅ ADMIN: Données rechargées après mise à jour projet");
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "❌ ADMIN: Erreur lors de la mise à jour du projet ID: {ProjetId}", form.SelectedProjetId);
+            Error = $"Erreur lors de la mise à jour: {ex.Message}";
+        }
+    }
+
+    private async Task ToggleProjetStatus(ProjetDto projet)
+    {
+        Logger.LogInformation("🚨 ADMIN: BOUTON CLIQUÉ ! Méthode ToggleProjetStatus appelée pour ID: {ProjetId}", projet.Id);
+        try
+        {
+            Logger.LogInformation("🔄 ADMIN: Début désactivation projet - ID: {ProjetId}, Nom: {Name}", projet.Id, projet.Name);
+            
+            // Utiliser l'API pour désactiver le projet
+            await Api.Projets_DisableAsync(projet.Id);
+            Logger.LogInformation("✅ ADMIN: API Projets_DisableAsync appelée avec succès pour ID: {ProjetId}", projet.Id);
+            
+            // Notification de succès
+            NotificationService.Notify(NotificationSeverity.Warning, "Projet désactivé", 
+                $"⚠️ Projet '{projet.Name}' désactivé avec succès !", 4000);
+            Logger.LogInformation("📢 ADMIN: Notification envoyée pour désactivation projet");
+            
+            Success = $"Projet '{projet.Name}' désactivé avec succès !";
+            
+            // Recharger les données depuis l'API
+            Logger.LogInformation("🔄 ADMIN: Rechargement des données après désactivation projet");
+            await LoadAllData();
+            Logger.LogInformation("✅ ADMIN: Données rechargées après désactivation projet");
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "❌ ADMIN: Erreur lors de la désactivation projet ID: {ProjetId}", projet.Id);
+            Error = $"Erreur lors de la désactivation: {ex.Message}";
+        }
+    }
+
     // === GESTION DES TYPES DE DÉFAUTS ===
     private async Task AddDefectType(DefectTypeForm form)
     {
@@ -1632,6 +1875,7 @@
         public string Matricule { get; set; } = string.Empty;
     }
 
+
     public class RoleOption
     {
         public string Value { get; set; } = string.Empty;
@@ -1643,4 +1887,16 @@
         public string Value { get; set; } = string.Empty;
         public string Text { get; set; } = string.Empty;
     }
+
+    public class ProjetForm
+    {
+        public string Name { get; set; } = string.Empty;
+    }
+
+    public class EditProjetForm
+    {
+        public int SelectedProjetId { get; set; }
+        public string Name { get; set; } = string.Empty;
+    }
+
 }

@@ -62,7 +62,7 @@
                                    TValue="int"
                                    @bind-Value="@declaration.ClientId"
                                    @bind-Value:after="OnProjectChanged"
-                                   Data="@clients"
+                                   Data="@(new List<ProjetDto>())"
                                    TextProperty="Name"
                                    ValueProperty="Id"
                                    AllowFiltering="true"
@@ -75,7 +75,7 @@
                     <RadzenDropDown Name="ChefDeLigneId"
                                    TValue="int"
                                    @bind-Value="@declaration.ChefDeLigneId"
-                                   Data="@chefsDeLigne"
+                                   Data="@(new List<ChefDeLigneModel>())"
                                    TextProperty="Name"
                                    ValueProperty="Id"
                                    Placeholder="Sélectionner un chef..."
@@ -87,7 +87,7 @@
                     <RadzenDropDown Name="LigneId"
                                    TValue="int"
                                    @bind-Value="@declaration.LigneId"
-                                   Data="@filteredLignes"
+                                   Data="@(new List<LineModel>())"
                                    TextProperty="NameLine"
                                    ValueProperty="Id"
                                    Placeholder="Sélectionner une ligne..."
@@ -110,7 +110,7 @@
                     <RadzenDropDown Name="StationId"
                                    TValue="int"
                                    @bind-Value="@declaration.StationId"
-                                   Data="@stations"
+                                   Data="@(new List<StationModel>())"
                                    TextProperty="Name"
                                    ValueProperty="Id"
                                    Placeholder="Sélectionner une station..."
@@ -140,7 +140,7 @@
                     <RadzenDropDown Name="ProblemeId"
                                     TValue="int"
                                     @bind-Value="@declaration.ProblemeId" 
-                                    Data="@problemes" 
+                                    Data="@(new List<ProblemeModel>())" 
                                     TextProperty="Libelle" 
                                     ValueProperty="Id"
                                     Placeholder="-- Sélectionner un problème --"
@@ -219,6 +219,7 @@
 
          DeclarationModel declaration = new DeclarationModel();
      List<ClientModel> clients = new List<ClientModel>();
+     List<ProjetDto> projets = new List<ProjetDto>();
      List<ChefDeLigneModel> chefsDeLigne = new List<ChefDeLigneModel>();
      List<LineModel> allLignes = new List<LineModel>(); // Toutes les lignes
      List<LineModel> filteredLignes = new List<LineModel>(); // Lignes filtrées par projet
@@ -271,7 +272,7 @@
         declaration.SemaineAnnee = WeekYear;
 
                  // Chargement des données depuis l'API
-         await LoadClients();
+         await LoadProjets();
          await LoadChefsDeLigne();
          await LoadLignes();
          await LoadStations();
@@ -327,6 +328,40 @@
                 new ClientModel { Id = 2, Name = "PSA" },
                 new ClientModel { Id = 3, Name = "Volkswagen" }
             };
+            StateHasChanged();
+        }
+    }
+
+    private async Task LoadProjets()
+    {
+        try
+        {
+            Logger.LogDebug("LoadProjets - Début");
+            
+            // Charger les projets depuis l'API
+            var projetsResult = await Api.Projets_GetAllAsync();
+            Logger.LogInformation("DEBUG: API retourne {Count} projets", projetsResult?.Count ?? 0);
+            
+            if (projetsResult != null && projetsResult.Count > 0)
+            {
+                projets = projetsResult.ToList();
+                Logger.LogDebug("Projets chargés: {ProjetCount}", projets.Count);
+            }
+            else
+            {
+                projets = new List<ProjetDto>();
+                Logger.LogWarning("DEBUG: Aucun projet trouvé");
+            }
+            
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            Error = $"Erreur lors du chargement des projets: {ex.Message}";
+            Logger.LogError(ex, "Erreur chargement projets: {ErrorMessage}", ex.Message);
+            
+            // En cas d'erreur, laisser la liste vide
+            projets = new List<ProjetDto>();
             StateHasChanged();
         }
     }
@@ -826,15 +861,15 @@
         if (declaration.ClientId > 0)
         {
             // Trouver le nom du projet sélectionné
-            var selectedClient = clients.FirstOrDefault(c => c.Id == declaration.ClientId);
-            if (selectedClient != null)
+            var selectedProjet = projets.FirstOrDefault(p => p.Id == declaration.ClientId);
+            if (selectedProjet != null)
             {
-                // Filtrer les lignes qui correspondent à ce client
+                // Filtrer les lignes qui correspondent à ce projet
                 filteredLignes = allLignes
-                    .Where(l => l.Customer?.Equals(selectedClient.Name, StringComparison.OrdinalIgnoreCase) == true)
+                    .Where(l => l.Customer?.Equals(selectedProjet.Name, StringComparison.OrdinalIgnoreCase) == true)
                     .ToList();
                 
-                Logger.LogInformation("Lignes filtrées pour le projet '{ClientName}': {Count} lignes", selectedClient.Name, filteredLignes.Count);
+                Logger.LogInformation("Lignes filtrées pour le projet '{ProjetName}': {Count} lignes", selectedProjet.Name, filteredLignes.Count);
             }
         }
         else
@@ -969,4 +1004,4 @@
         public int Id { get; set; }
         public string Libelle { get; set; } = string.Empty;
     }
-}
+} 

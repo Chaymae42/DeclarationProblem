@@ -23,6 +23,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<TraceabilityHeader> TraceabilityHeaders { get; set; }
     public DbSet<TraceabilityDetail> TraceabilityDetails { get; set; }
     public DbSet<Station> Stations { get; set; }
+    public DbSet<Projet> Projets { get; set; }
 
 
     public DbSet<Notification> Notifications { get; set; } = default!;

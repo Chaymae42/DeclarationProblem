@@ -139,7 +139,7 @@
                             <RadzenLabel Text="Projet *" />
                             <RadzenDropDown @bind-Value="editForm.Customer" 
                                            Name="Customer"
-                                           Data="@availableProjects" 
+                                           Data="@(new List<ProjectOption>())" 
                                            ValueProperty="Value" 
                                            TextProperty="Text"
                                            Placeholder="Sélectionnez un projet" 
@@ -152,7 +152,7 @@
                             <RadzenDropDown TValue="int" 
                                            @bind-Value="editForm.TeamLeaderId" 
                                            Name="TeamLeaderId"
-                                           Data="@teamLeaders"
+                                           Data="@(new List<PersonDto>())"
                                            TextProperty="FullName"
                                            ValueProperty="Id"
                                            Placeholder="Sélectionner un chef de ligne..."
@@ -199,19 +199,8 @@
     private string confirmationMessage = "";
     private LineDto? lineToDisable = null;
     
-    // Options pour les projets
-    private List<ProjectOption> availableProjects = new()
-    {
-        new ProjectOption { Value = "D34", Text = "D34" },
-        new ProjectOption { Value = "P21", Text = "P21" },
-        new ProjectOption { Value = "P24", Text = "P24" },
-        new ProjectOption { Value = "CMP", Text = "CMP" },
-        new ProjectOption { Value = "C84", Text = "C84" },
-        new ProjectOption { Value = "CP4X", Text = "CP4X" },
-        new ProjectOption { Value = "P2QO", Text = "P2QO" },
-        new ProjectOption { Value = "OV64", Text = "OV64" },
-        new ProjectOption { Value = "D85", Text = "D85" }
-    };
+    // Options pour les projets (chargées depuis l'API)
+    private List<ProjectOption> availableProjects = new();
 
     protected override async Task OnInitializedAsync()
     {
@@ -219,6 +208,7 @@
         {
             Logger.LogInformation("🚀 LINELIST: Initialisation de la page LineList");
             await LoadLines();
+            await LoadProjets();
             Logger.LogInformation("✅ LINELIST: Page LineList initialisée avec succès");
         }
         catch (Exception ex)
@@ -274,6 +264,36 @@
         {
             Loading = false;
             StateHasChanged();
+        }
+    }
+
+    private async Task LoadProjets()
+    {
+        try
+        {
+            Logger.LogInformation("📡 LINELIST: Chargement des projets depuis l'API");
+            
+            var projetsResult = await Api.Projets_GetAllAsync();
+            if (projetsResult != null && projetsResult.Count > 0)
+            {
+                availableProjects = projetsResult.Select(p => new ProjectOption 
+                { 
+                    Value = p.Name, 
+                    Text = p.Name 
+                }).ToList();
+                
+                Logger.LogInformation("Projets chargés: {Count}", availableProjects.Count);
+            }
+            else
+            {
+                availableProjects = new List<ProjectOption>();
+                Logger.LogWarning("Aucun projet trouvé");
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Erreur lors du chargement des projets");
+            availableProjects = new List<ProjectOption>();
         }
     }
 

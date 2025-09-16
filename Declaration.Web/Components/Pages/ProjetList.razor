@@ -1,0 +1,273 @@
+@page "/projet-list"
+@using Declaration.Web.Services
+@using Declaration.Web.ApiClient
+@using Radzen
+@using Radzen.Blazor
+@inject ApiClient Api
+@inject NavigationManager Nav
+@inject ILogger<ProjetList> Logger
+@inject NotificationService NotificationService
+@inject DialogService DialogService
+@rendermode InteractiveServer
+
+<PageTitle>Liste des Projets</PageTitle>
+
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h2><i class="bi bi-folder-fill me-2"></i> Liste des Projets</h2>
+                <RadzenButton Text="Retour à l'Administration" 
+                             ButtonStyle="ButtonStyle.Secondary" 
+                             Click="@GoToAdministration" />
+            </div>
+
+            @if (isLoading)
+            {
+                <div class="text-center">
+                    <RadzenProgressBarCircular ShowValue="false" Mode="ProgressBarMode.Indeterminate" />
+                    <p>Chargement des projets...</p>
+                </div>
+            }
+            else if (error != null)
+            {
+                <RadzenAlert AlertStyle="AlertStyle.Danger" Text="@error" />
+            }
+            else
+            {
+                <div class="card shadow-sm">
+                    <div class="card-header">
+                        <h5><i class="bi bi-folder-fill me-2"></i> Projets (@projets.Count)</h5>
+                    </div>
+                    <div class="card-body">
+                        <!-- Zone de recherche -->
+                        <div class="mb-3">
+                            <div class="position-relative">
+                                <i class="bi bi-search position-absolute" style="top: 50%; left: 12px; transform: translateY(-50%); color: #6c757d; z-index: 10;"></i>
+                                <RadzenTextBox @bind-Value="searchText" 
+                                             Placeholder="Rechercher par nom de projet..." 
+                                             class="w-100" 
+                                             style="padding-left: 40px;" />
+                            </div>
+                        </div>
+                        
+                        <!-- Liste des projets avec RadzenDataGrid -->
+                        <RadzenDataGrid Data="@FilteredProjets" 
+                                       TItem="ProjetDto" 
+                                       AllowPaging="true" 
+                                       AllowSorting="true" 
+                                       PageSize="10"
+                                       class="w-100">
+                            <Columns>
+                                <RadzenDataGridColumn Property="Id" Title="ID" Width="80px" />
+                                <RadzenDataGridColumn Property="Name" Title="Nom du Projet" Width="200px" />
+                                <RadzenDataGridColumn Title="Modifier" Width="100px" TextAlign="TextAlign.Center">
+                                    <Template Context="projet">
+                                        <RadzenButton Icon="edit" 
+                                                    ButtonStyle="ButtonStyle.Info" 
+                                                    Size="ButtonSize.Small"
+                                                    Click="@(() => EditProjet(projet))"
+                                                    Title="Modifier" />
+                                    </Template>
+                                </RadzenDataGridColumn>
+                                <RadzenDataGridColumn Title="Désactiver" Width="120px" TextAlign="TextAlign.Center">
+                                    <Template Context="projet">
+                                        <RadzenButton Text="Désactiver" 
+                                                    Icon="person" 
+                                                    ButtonStyle="ButtonStyle.Danger" 
+                                                    Size="ButtonSize.Medium"
+                                                    Click="@(() => ToggleProjetStatus(projet))"
+                                                    Title="Désactiver" />
+                                    </Template>
+                                </RadzenDataGridColumn>
+                            </Columns>
+                        </RadzenDataGrid>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+<!-- Modal d'édition -->
+@if (showEditModal)
+{
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">Modifier le Projet</h5>
+                    <RadzenButton Text="Fermer" 
+                                 Icon="close" 
+                                 ButtonStyle="ButtonStyle.Light" 
+                                 Click="@CloseEditModal" />
+                </div>
+                <div class="card-body">
+                    <RadzenTemplateForm TItem="EditProjetForm" Data="@editForm" Submit="@UpdateProjet">
+                        <div class="mb-3">
+                            <RadzenLabel Text="Nom du projet *" />
+                            <RadzenTextBox @bind-Value="editForm.Name" 
+                                         Name="Name" 
+                                         Placeholder="Nom du projet" 
+                                         class="w-100" />
+                            <RadzenRequiredValidator Component="Name" Text="Le nom est requis" />
+                        </div>
+                        <div class="d-flex justify-content-end gap-2">
+                            <RadzenButton Text="Annuler" 
+                                         ButtonStyle="ButtonStyle.Light" 
+                                         Click="@CloseEditModal" />
+                            <RadzenButton Text="Mettre à jour" 
+                                         ButtonType="ButtonType.Submit" 
+                                         ButtonStyle="ButtonStyle.Primary" />
+                        </div>
+                    </RadzenTemplateForm>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<ProjetDto> projets = new();
+    private string searchText = string.Empty;
+    private bool isLoading = true;
+    private string? error;
+    private bool showEditModal = false;
+    private EditProjetForm editForm = new();
+
+    private List<ProjetDto> FilteredProjets => projets
+        .Where(p => string.IsNullOrEmpty(searchText) || 
+                   p.Name.Contains(searchText, StringComparison.OrdinalIgnoreCase))
+        .ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadProjets();
+    }
+
+    private async Task LoadProjets()
+    {
+        try
+        {
+            Logger.LogInformation("=== DÉBUT LoadProjets ===");
+            isLoading = true;
+            error = null;
+            StateHasChanged();
+
+            var projetsData = await Api.Projets_GetAllAsync();
+            projets = projetsData.ToList();
+            
+            Logger.LogInformation("Projets chargés: {Count}", projets.Count);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Erreur lors du chargement des projets");
+            error = $"Erreur lors du chargement des projets: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+            StateHasChanged();
+        }
+    }
+
+    private void EditProjet(ProjetDto projet)
+    {
+        Logger.LogInformation("🚨 ADMIN: BOUTON CLIQUÉ ! Méthode EditProjet appelée pour ID: {ProjetId}", projet.Id);
+        Logger.LogInformation("🔄 ADMIN: Début édition projet - ID: {ProjetId}, Nom: {ProjetName}", projet.Id, projet.Name);
+        
+        editForm = new EditProjetForm
+        {
+            Id = projet.Id,
+            Name = projet.Name
+        };
+        
+        showEditModal = true;
+        Logger.LogInformation("✅ ADMIN: Modal d'édition ouvert pour le projet: {ProjetName}", projet.Name);
+        StateHasChanged();
+    }
+
+    private async Task UpdateProjet(EditProjetForm form)
+    {
+        Logger.LogInformation("🚨 ADMIN: BOUTON CLIQUÉ ! Méthode UpdateProjet appelée pour ID: {ProjetId}", form.Id);
+        try
+        {
+            Logger.LogInformation("🔄 ADMIN: Début mise à jour projet - ID: {ProjetId}, Nouveau nom: {ProjetName}", form.Id, form.Name);
+            
+            var projetToUpdate = new ProjetDto
+            {
+                Id = form.Id,
+                Name = form.Name
+            };
+            
+            Logger.LogInformation("📤 ADMIN: Appel API Projets_UpdateAsync pour le projet ID: {ProjetId}", form.Id);
+            await Api.Projets_UpdateAsync(form.Id, projetToUpdate);
+            Logger.LogInformation("✅ ADMIN: API Projets_UpdateAsync appelée avec succès pour le projet ID: {ProjetId}", form.Id);
+            
+            NotificationService.Notify(NotificationSeverity.Success, "Projet mis à jour", 
+                $"✅ Projet '{form.Name}' mis à jour avec succès !", 4000);
+            Logger.LogInformation("📢 ADMIN: Notification envoyée pour mise à jour projet");
+            
+            showEditModal = false;
+            Logger.LogInformation("🔄 ADMIN: Rechargement des données après mise à jour projet");
+            await LoadProjets();
+            Logger.LogInformation("✅ ADMIN: Données rechargées après mise à jour projet");
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "❌ ADMIN: Erreur lors de la mise à jour du projet ID: {ProjetId}", form.Id);
+            NotificationService.Notify(NotificationSeverity.Error, "Erreur", 
+                $"❌ Erreur lors de la mise à jour: {ex.Message}", 5000);
+        }
+    }
+
+    private async Task ToggleProjetStatus(ProjetDto projet)
+    {
+        Logger.LogInformation("🚨 ADMIN: BOUTON CLIQUÉ ! Méthode ToggleProjetStatus appelée pour ID: {ProjetId}", projet.Id);
+        try
+        {
+            Logger.LogInformation("🔄 ADMIN: Début désactivation projet - ID: {ProjetId}, Nom: {Name}", projet.Id, projet.Name);
+            
+            // Utiliser l'API pour désactiver le projet
+            await Api.Projets_DisableAsync(projet.Id);
+            Logger.LogInformation("✅ ADMIN: API Projets_DisableAsync appelée avec succès pour ID: {ProjetId}", projet.Id);
+            
+            // Notification de succès
+            NotificationService.Notify(NotificationSeverity.Success, "Projet désactivé", 
+                $"⚠️ Projet '{projet.Name}' désactivé avec succès !", 4000);
+            Logger.LogInformation("📢 ADMIN: Notification envoyée pour désactivation projet");
+            
+            // Recharger les données depuis l'API
+            Logger.LogInformation("🔄 ADMIN: Rechargement des données après désactivation projet");
+            await LoadProjets();
+            Logger.LogInformation("✅ ADMIN: Données rechargées après désactivation projet");
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "❌ ADMIN: Erreur lors de la désactivation projet ID: {ProjetId}", projet.Id);
+            NotificationService.Notify(NotificationSeverity.Error, "Erreur", 
+                $"❌ Erreur lors de la désactivation: {ex.Message}", 5000);
+        }
+    }
+
+    private void CloseEditModal()
+    {
+        Logger.LogInformation("🚨 ADMIN: BOUTON CLIQUÉ ! Méthode CloseEditModal appelée");
+        showEditModal = false;
+        editForm = new();
+        Logger.LogInformation("✅ ADMIN: Modal d'édition projet fermé");
+        StateHasChanged();
+    }
+
+    private void GoToAdministration()
+    {
+        Nav.NavigateTo("/administration");
+    }
+
+    // Classes pour les formulaires
+    public class EditProjetForm
+    {
+        public int Id { get; set; }
+        public string Name { get; set; } = string.Empty;
+    }
+}

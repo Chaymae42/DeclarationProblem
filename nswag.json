@@ -3,7 +3,7 @@
   "defaultVariables": null,
   "documentGenerator": {
     "aspNetCoreToOpenApi": {
-      "project": "DeclarationProblem.csproj",
+      "project": "Declaration.API/Declaration.API.csproj",
       "configuration": "Debug",
       "targetFramework": "net9.0",
       "output": "swagger.json"

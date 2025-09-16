@@ -370,6 +370,32 @@ namespace Declaration.Infrastructure.Migrations
                     b.ToTable("Problems");
                 });
 
+            modelBuilder.Entity("Declaration.Domain.Entities.Projet", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("IsDisabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("Projets");
+                });
+
             modelBuilder.Entity("Declaration.Domain.Entities.Station", b =>
                 {
                     b.Property<int>("Id")

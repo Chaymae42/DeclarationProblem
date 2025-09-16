@@ -30,6 +30,7 @@ namespace Declaration.Infrastructure
             services.AddScoped<IMaintenanceActionRepository, MaintenanceActionRepository>();
             services.AddScoped<IProblemRepository, ProblemRepository>();
             services.AddScoped<IStationRepository, StationRepository>();
+            services.AddScoped<Application.Interfaces.IProjetRepository, ProjetRepository>();
 
             services.AddScoped<Application.Interfaces.INotificationPublisher, Messaging.RabbitMqPublisher>();
 
