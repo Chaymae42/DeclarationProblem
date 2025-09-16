@@ -143,6 +143,9 @@
                                            ValueProperty="Value" 
                                            TextProperty="Text"
                                            Placeholder="Sélectionnez un projet" 
+                                           AllowFiltering="false"
+                                           AllowClear="false"
+                                           autocomplete="off"
                                            class="w-100" />
                             <RadzenRequiredValidator Component="Customer" Text="Le projet est requis" />
                         </div>
@@ -156,6 +159,9 @@
                                            TextProperty="FullName"
                                            ValueProperty="Id"
                                            Placeholder="Sélectionner un chef de ligne..."
+                                           AllowFiltering="false"
+                                           AllowClear="false"
+                                           autocomplete="off"
                                            class="w-100" />
                             <RadzenRequiredValidator Component="TeamLeaderId" Text="Le chef de ligne est requis" />
                         </div>

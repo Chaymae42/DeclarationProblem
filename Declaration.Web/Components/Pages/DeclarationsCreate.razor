@@ -65,7 +65,9 @@
                                    Data="@(new List<ProjetDto>())"
                                    TextProperty="Name"
                                    ValueProperty="Id"
-                                   AllowFiltering="true"
+                                   AllowFiltering="false"
+                                   AllowClear="false"
+                                   autocomplete="off"
                                    Placeholder="Sélectionner un projet..."
                                    class="w-100" />
                     <RadzenCompareValidator Component="ClientId" Value="0" Operator="CompareOperator.NotEqual" Text="Le projet est requis" Popup="true" />
@@ -78,6 +80,9 @@
                                    Data="@(new List<ChefDeLigneModel>())"
                                    TextProperty="Name"
                                    ValueProperty="Id"
+                                   AllowFiltering="false"
+                                   AllowClear="false"
+                                   autocomplete="off"
                                    Placeholder="Sélectionner un chef..."
                                    class="w-100" />
                     <RadzenCompareValidator Component="ChefDeLigneId" Value="0" Operator="CompareOperator.NotEqual" Text="Le chef de ligne est requis" Popup="true" />
@@ -90,6 +95,9 @@
                                    Data="@(new List<LineModel>())"
                                    TextProperty="NameLine"
                                    ValueProperty="Id"
+                                   AllowFiltering="false"
+                                   AllowClear="false"
+                                   autocomplete="off"
                                    Placeholder="Sélectionner une ligne..."
                                    class="w-100" />
                     <RadzenCompareValidator Component="LigneId" Value="0" Operator="CompareOperator.NotEqual" Text="La ligne est requise" Popup="true" />
@@ -99,6 +107,9 @@
                     <RadzenTextBox Name="SemaineAnnee"
                                    @bind-Value="@declaration.SemaineAnnee" 
                                     ReadOnly="true"
+                                   autocomplete="off"
+                                   autocorrect="off"
+                                   spellcheck="false"
                                    class="w-100" />
                 </div>
                     </div>
@@ -113,6 +124,9 @@
                                    Data="@(new List<StationModel>())"
                                    TextProperty="Name"
                                    ValueProperty="Id"
+                                   AllowFiltering="false"
+                                   AllowClear="false"
+                                   autocomplete="off"
                                    Placeholder="Sélectionner une station..."
                                    class="w-100" />
                     <RadzenCompareValidator Component="StationId" Value="0" Operator="CompareOperator.NotEqual" Text="La station est requise" Popup="true" />
@@ -132,6 +146,9 @@
                      <RadzenTextBox Name="Matricule"
                                     @bind-Value="@declaration.Matricule"
                                     Placeholder="Saisir votre matricule..."
+                                    autocomplete="off"
+                                    autocorrect="off"
+                                    spellcheck="false"
                                     class="w-100" />
                      <RadzenRequiredValidator Component="Matricule" Text="Le matricule est requis" Popup="true" />
                  </div>
@@ -144,7 +161,9 @@
                                     TextProperty="Libelle" 
                                     ValueProperty="Id"
                                     Placeholder="-- Sélectionner un problème --"
-                                    AllowClear="true"
+                                    AllowFiltering="false"
+                                    AllowClear="false"
+                                    autocomplete="off"
                                     class="w-100" />
                     <RadzenCompareValidator Component="ProblemeId"
                                            Value="0"
