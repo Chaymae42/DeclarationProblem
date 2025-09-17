@@ -1,4 +1,4 @@
-﻿using Declaration.Application.DTOs;
+using Declaration.Application.DTOs;
 using Declaration.Application.Common;
 
 namespace Declaration.Application.Interfaces
