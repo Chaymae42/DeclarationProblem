@@ -3,14 +3,17 @@
 @using Radzen.Blazor
 @using Declaration.Web.ApiClient
 @using Declaration.Web.Models
+@using Declaration.Web.Services
 @using System.Text.Json
 @inject ApiClient Api
 @inject NavigationManager Nav
 @inject ILogger<DeclarationsCreate> Logger
 @inject NotificationService NotificationService
-
+@inject SimpleAuthService AuthService
 
 <PageTitle>Nouvelle Déclaration</PageTitle>
+
+<AuthGuard>
 
 <div class="container-fluid">
     <div class="row mb-3">
@@ -62,7 +65,7 @@
                                    TValue="int"
                                    @bind-Value="@declaration.ClientId"
                                    @bind-Value:after="OnProjectChanged"
-                                   Data="@(new List<ProjetDto>())"
+                                   Data="@projets"
                                    TextProperty="Name"
                                    ValueProperty="Id"
                                    AllowFiltering="false"
@@ -77,7 +80,7 @@
                     <RadzenDropDown Name="ChefDeLigneId"
                                    TValue="int"
                                    @bind-Value="@declaration.ChefDeLigneId"
-                                   Data="@(new List<ChefDeLigneModel>())"
+                                   Data="@chefsDeLigne"
                                    TextProperty="Name"
                                    ValueProperty="Id"
                                    AllowFiltering="false"
@@ -92,7 +95,7 @@
                     <RadzenDropDown Name="LigneId"
                                    TValue="int"
                                    @bind-Value="@declaration.LigneId"
-                                   Data="@(new List<LineModel>())"
+                                   Data="@filteredLignes"
                                    TextProperty="NameLine"
                                    ValueProperty="Id"
                                    AllowFiltering="false"
@@ -121,7 +124,7 @@
                     <RadzenDropDown Name="StationId"
                                    TValue="int"
                                    @bind-Value="@declaration.StationId"
-                                   Data="@(new List<StationModel>())"
+                                   Data="@stations"
                                    TextProperty="Name"
                                    ValueProperty="Id"
                                    AllowFiltering="false"
@@ -157,7 +160,7 @@
                     <RadzenDropDown Name="ProblemeId"
                                     TValue="int"
                                     @bind-Value="@declaration.ProblemeId" 
-                                    Data="@(new List<ProblemeModel>())" 
+                                    Data="@problemes" 
                                     TextProperty="Libelle" 
                                     ValueProperty="Id"
                                     Placeholder="-- Sélectionner un problème --"
@@ -357,19 +360,37 @@
         {
             Logger.LogDebug("LoadProjets - Début");
             
-            // Charger les projets depuis l'API
-            var projetsResult = await Api.Projets_GetAllAsync();
-            Logger.LogInformation("DEBUG: API retourne {Count} projets", projetsResult?.Count ?? 0);
+            // Charger les lignes depuis l'API pour extraire les projets utilisés
+            var linesResult = await Api.Lines_GetAllAsync();
+            Logger.LogInformation("DEBUG: API retourne {Count} lignes", linesResult?.Count ?? 0);
             
-            if (projetsResult != null && projetsResult.Count > 0)
+            if (linesResult != null && linesResult.Count > 0)
             {
-                projets = projetsResult.ToList();
-                Logger.LogDebug("Projets chargés: {ProjetCount}", projets.Count);
+                // Extraire les projets uniques depuis le champ Customer des lignes
+                var uniqueProjets = linesResult
+                    .Where(l => !string.IsNullOrEmpty(l.Customer))
+                    .GroupBy(l => l.Customer) // Grouper par nom du projet (Customer)
+                    .Select((group, index) => new ProjetDto 
+                    { 
+                        Id = index + 1, // ID unique basé sur l'index
+                        Name = group.Key // Nom du projet (clé du groupe)
+                    })
+                    .ToList();
+                
+                projets = uniqueProjets;
+                Logger.LogDebug("Projets uniques extraits des lignes: {ProjetCount}", projets.Count);
+                
+                // Debug: afficher les projets trouvés
+                foreach (var projet in projets)
+                {
+                    Logger.LogDebug("Projet trouvé - ID: {ProjetId}, Nom: {ProjetName}", projet.Id, projet.Name);
+                }
             }
             else
             {
+                // Si aucune ligne, laisser la liste vide
                 projets = new List<ProjetDto>();
-                Logger.LogWarning("DEBUG: Aucun projet trouvé");
+                Logger.LogWarning("DEBUG: Aucune ligne trouvée, liste des projets vide");
             }
             
             StateHasChanged();
@@ -391,38 +412,47 @@
         {
             Logger.LogDebug("LoadChefsDeLigne - Début");
             
-            // Charger les lignes depuis l'API pour extraire les chefs de ligne
-            var linesResult = await Api.Lines_GetAllAsync();
-            Logger.LogInformation("DEBUG: API retourne {Count} lignes", linesResult?.Count ?? 0);
+            // Charger les personnes depuis l'API pour obtenir les chefs de ligne
+            var personsResult = await Api.Persons_GetAllAsync();
+            Logger.LogInformation("DEBUG: API retourne {Count} personnes", personsResult?.Count ?? 0);
             
-            if (linesResult != null && linesResult.Count > 0)
+            if (personsResult != null && personsResult.Count > 0)
             {
-                // Extraire les chefs de ligne uniques depuis le champ TeamLeader des lignes
-                // Grouper par nom pour éviter les doublons
-                var uniqueChefs = linesResult
-                    .Where(l => !string.IsNullOrEmpty(l.TeamLeader))
-                    .GroupBy(l => l.TeamLeader) // Grouper par nom du chef
-                    .Select((group, index) => new ChefDeLigneModel 
+                // Filtrer les personnes qui ont le rôle "Chef de ligne" ou "Team Leader"
+                var chefs = personsResult
+                    .Where(p => !string.IsNullOrEmpty(p.Role) && 
+                               (p.Role.ToLower().Contains("chef") || 
+                                p.Role.ToLower().Contains("team") ||
+                                p.Role.ToLower().Contains("leader")))
+                    .Select((person, index) => new ChefDeLigneModel 
                     { 
-                        Id = index + 1, // ID unique basé sur l'index
-                        Name = group.Key // Nom du chef (clé du groupe)
+                        Id = person.Id,
+                        Name = person.FullName
                     })
                     .ToList();
                 
-                chefsDeLigne = uniqueChefs;
-                Logger.LogDebug("Chefs de ligne uniques extraits du champ TeamLeader: {ChefCount}", chefsDeLigne.Count);
+                chefsDeLigne = chefs;
+                Logger.LogDebug("Chefs de ligne chargés depuis l'API des personnes: {ChefCount}", chefsDeLigne.Count);
                 
                 // Debug: afficher les chefs trouvés
                 foreach (var chef in chefsDeLigne)
                 {
-                    Logger.LogDebug("Chef trouvé - ID: {ChefId}, Nom: {ChefName}", chef.Id, chef.Name);
+                    Logger.LogInformation("🔍 CHEF TROUVÉ: ID={ChefId}, Nom={ChefName}", chef.Id, chef.Name);
+                }
+                
+                // Debug: afficher toutes les personnes pour vérifier
+                Logger.LogInformation("🔍 TOUTES LES PERSONNES CHARGÉES:");
+                foreach (var person in personsResult)
+                {
+                    Logger.LogInformation("👤 PERSONNE: ID={PersonId}, Nom={FullName}, Rôle={Role}", 
+                        person.Id, person.FullName, person.Role);
                 }
             }
             else
             {
-                // Si aucune ligne, laisser la liste vide
+                // Si aucune personne, laisser la liste vide
                 chefsDeLigne = new List<ChefDeLigneModel>();
-                Logger.LogWarning("DEBUG: Aucune ligne trouvée, liste des chefs de ligne vide");
+                Logger.LogWarning("DEBUG: Aucune personne trouvée, liste des chefs de ligne vide");
             }
             
             Logger.LogDebug("Total chefs de ligne: {ChefCount}", chefsDeLigne.Count);
@@ -1023,4 +1053,5 @@
         public int Id { get; set; }
         public string Libelle { get; set; } = string.Empty;
     }
-} 
+}
+</AuthGuard> 

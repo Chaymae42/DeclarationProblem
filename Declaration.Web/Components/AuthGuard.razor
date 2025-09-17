@@ -1,0 +1,311 @@
+@using Declaration.Web.Services
+@inject SimpleAuthService AuthService
+@inject NavigationManager Nav
+@inject IJSRuntime JSRuntime
+@inject NotificationService NotificationService
+
+@if (!IsAuthenticated)
+{
+    <div class="container-fluid vh-100 d-flex align-items-center justify-content-center bg-light">
+        <div class="row w-100 justify-content-center">
+            <div class="col-md-6 col-lg-4">
+                <div class="card shadow-lg border-0">
+                    <div class="card-body p-5 text-center">
+                        <div class="mb-4">
+                            <i class="bi bi-shield-exclamation text-danger" style="font-size: 4rem;"></i>
+                        </div>
+                        <h3 class="text-danger mb-3">🔒 Accès Refusé</h3>
+                        <p class="text-muted mb-4">
+                            <strong>Vous devez vous connecter avec votre matricule pour accéder à cette page.</strong>
+                        </p>
+                        <div class="alert alert-warning">
+                            <i class="bi bi-exclamation-triangle me-2"></i>
+                            <strong>Authentification requise</strong><br>
+                            Veuillez retourner à la page d'accueil et entrer votre matricule.
+                        </div>
+                        <RadzenButton Text="🏠 Retour à l'accueil"
+                                     Icon="home"
+                                     ButtonStyle="ButtonStyle.Primary"
+                                     Click="@GoToHome"
+                                     class="btn btn-primary btn-lg mt-3" />
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    <!-- Menu utilisateur en haut à droite -->
+    <div class="user-menu-container">
+        <div class="user-menu">
+            <button class="user-button" @onclick="ToggleMenu">
+                <i class="bi bi-person-circle"></i>
+                <span>@UserName</span>
+                <i class="bi bi-chevron-down"></i>
+            </button>
+            
+            @if (showMenu)
+            {
+                <div class="user-dropdown">
+                    <div class="user-info">
+                        <i class="bi bi-person-check"></i>
+                        <span>Connecté</span>
+                    </div>
+                    <hr>
+                    <button class="dropdown-item" @onclick="Logout">
+                        <i class="bi bi-box-arrow-right"></i>
+                        <span>Déconnexion</span>
+                    </button>
+                </div>
+            }
+        </div>
+    </div>
+    
+    <style>
+        .user-menu-container {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1050;
+        }
+        
+        .user-menu {
+            position: relative;
+            display: inline-block;
+        }
+        
+        .user-button {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 16px;
+            background: white;
+            border: 2px solid #007bff;
+            border-radius: 25px;
+            color: #007bff;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s ease;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        
+        .user-button:hover {
+            background: #007bff;
+            color: white;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+        }
+        
+        .user-button i:first-child {
+            font-size: 18px;
+        }
+        
+        .user-button i:last-child {
+            font-size: 12px;
+            transition: transform 0.3s ease;
+        }
+        
+        .user-button:hover i:last-child {
+            transform: rotate(180deg);
+        }
+        
+        .user-dropdown {
+            position: absolute;
+            top: 100%;
+            right: 0;
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            min-width: 180px;
+            margin-top: 5px;
+            overflow: hidden;
+            opacity: 1;
+            transform: translateY(0);
+            transition: all 0.3s ease;
+        }
+        
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 12px 16px;
+            background: #f8f9fa;
+            color: #6c757d;
+            font-size: 12px;
+            font-weight: 500;
+        }
+        
+        .user-dropdown hr {
+            margin: 0;
+            border: none;
+            border-top: 1px solid #eee;
+        }
+        
+        .dropdown-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            width: 100%;
+            padding: 12px 16px;
+            background: none;
+            border: none;
+            color: #dc3545;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background-color 0.2s ease;
+            text-align: left;
+        }
+        
+        .dropdown-item:hover {
+            background: #f8f9fa;
+        }
+        
+        .dropdown-item i {
+            font-size: 16px;
+        }
+    </style>
+    
+    @ChildContent
+}
+
+@code {
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    
+    private bool IsAuthenticated = false;
+    private string UserName = "Utilisateur";
+    private bool showMenu = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CheckAuthentication();
+        
+        // Configurer la déconnexion automatique lors de la fermeture de l'application
+        await AuthService.SetupAutoLogoutOnClose();
+        
+        // Vérifier l'authentification périodiquement
+        _ = Task.Run(async () =>
+        {
+            while (IsAuthenticated)
+            {
+                await Task.Delay(5000); // Vérifier toutes les 5 secondes
+                await CheckAuthentication();
+            }
+        });
+    }
+
+    private async Task CheckAuthentication()
+    {
+        try
+        {
+            // Vérifier directement le localStorage
+            var matricule = await JSRuntime.InvokeAsync<string>("localStorage.getItem", "auth_matricule");
+            var userName = await JSRuntime.InvokeAsync<string>("localStorage.getItem", "auth_username");
+            
+            var wasAuthenticated = IsAuthenticated;
+            
+            if (!string.IsNullOrEmpty(matricule) && matricule.Trim() != "")
+            {
+                IsAuthenticated = true;
+                UserName = !string.IsNullOrEmpty(userName) ? userName : "Utilisateur";
+            }
+            else
+            {
+                IsAuthenticated = false;
+                UserName = "Utilisateur";
+                
+                // Afficher une notification seulement si l'utilisateur était connecté avant
+                if (wasAuthenticated)
+                {
+                    NotificationService.Notify(new NotificationMessage 
+                    { 
+                        Severity = NotificationSeverity.Warning, 
+                        Summary = "Session expirée", 
+                        Detail = "Votre session a expiré. Veuillez vous reconnecter.",
+                        Duration = 5000
+                    });
+                }
+                else
+                {
+                    // Afficher une notification d'erreur seulement si c'est la première vérification
+                    NotificationService.Notify(new NotificationMessage 
+                    { 
+                        Severity = NotificationSeverity.Warning, 
+                        Summary = "Accès refusé", 
+                        Detail = "Vous devez vous connecter pour accéder à cette page.",
+                        Duration = 5000
+                    });
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            IsAuthenticated = false;
+            UserName = "Utilisateur";
+            NotificationService.Notify(new NotificationMessage 
+            { 
+                Severity = NotificationSeverity.Error, 
+                Summary = "Erreur", 
+                Detail = "Erreur lors de la vérification d'authentification.",
+                Duration = 5000
+            });
+        }
+        
+        StateHasChanged();
+    }
+
+    private void GoToHome()
+    {
+        Nav.NavigateTo("/");
+    }
+    
+    private void ToggleMenu()
+    {
+        showMenu = !showMenu;
+        StateHasChanged();
+    }
+
+    private async Task Logout()
+    {
+        try
+        {
+            // Fermer le menu
+            showMenu = false;
+            
+            // Supprimer les données d'authentification du localStorage
+            await JSRuntime.InvokeVoidAsync("localStorage.removeItem", "auth_matricule");
+            await JSRuntime.InvokeVoidAsync("localStorage.removeItem", "auth_username");
+            
+            // Afficher une notification de déconnexion
+            NotificationService.Notify(new NotificationMessage 
+            { 
+                Severity = NotificationSeverity.Success, 
+                Summary = "Déconnexion", 
+                Detail = "Vous avez été déconnecté avec succès.",
+                Duration = 3000
+            });
+            
+            // Forcer la mise à jour de l'état d'authentification
+            IsAuthenticated = false;
+            UserName = "Utilisateur";
+            StateHasChanged();
+            
+            // Attendre un peu pour que la notification s'affiche
+            await Task.Delay(1000);
+            
+            // Rediriger vers la page d'accueil et forcer le rechargement
+            Nav.NavigateTo("/", forceLoad: true);
+        }
+        catch (Exception ex)
+        {
+            NotificationService.Notify(new NotificationMessage 
+            { 
+                Severity = NotificationSeverity.Error, 
+                Summary = "Erreur", 
+                Detail = "Erreur lors de la déconnexion.",
+                Duration = 5000
+            });
+        }
+    }
+}

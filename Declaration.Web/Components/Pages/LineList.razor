@@ -139,7 +139,7 @@
                             <RadzenLabel Text="Projet *" />
                             <RadzenDropDown @bind-Value="editForm.Customer" 
                                            Name="Customer"
-                                           Data="@(new List<ProjectOption>())" 
+                                           Data="@availableProjects" 
                                            ValueProperty="Value" 
                                            TextProperty="Text"
                                            Placeholder="Sélectionnez un projet" 
@@ -155,7 +155,7 @@
                             <RadzenDropDown TValue="int" 
                                            @bind-Value="editForm.TeamLeaderId" 
                                            Name="TeamLeaderId"
-                                           Data="@(new List<PersonDto>())"
+                                           Data="@teamLeaders"
                                            TextProperty="FullName"
                                            ValueProperty="Id"
                                            Placeholder="Sélectionner un chef de ligne..."

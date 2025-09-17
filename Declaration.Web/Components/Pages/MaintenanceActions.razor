@@ -3,6 +3,7 @@
 @using Radzen.Blazor
 @using Declaration.Web.ApiClient
 @using Declaration.Web.Components
+@using Declaration.Web.Services
 @using Microsoft.Extensions.Logging
 @using static Microsoft.Extensions.Logging.LoggerExtensions
 @inject ApiClient Api
@@ -10,9 +11,11 @@
 @inject DialogService DialogService
 @inject ILogger<MaintenanceActions> Logger
 @inject IJSRuntime JSRuntime
-
+@inject SimpleAuthService AuthService
 
 <PageTitle>Actions de Maintenance</PageTitle>
+
+<AuthGuard>
 
 <div class="container-fluid">
     <div class="row mb-3">
@@ -116,14 +119,30 @@
                                 {
                                     <RadzenButton Icon="edit"
                                                  Text="Éditer"
+                                                 ButtonStyle="ButtonStyle.Info"
+                                                 Size="ButtonSize.Small"
+                                                 Title="Créer Action de Maintenance"
+                                                 Click="@(() => RequestMaintenanceAccess(decl.Id))" />
+                                }
+                                else if (status == "2")
+                                {
+                                    <RadzenButton Icon="edit"
+                                                 Text="Éditer"
                                                  ButtonStyle="ButtonStyle.Warning"
                                                  Size="ButtonSize.Small"
                                                  Title="Créer Traceability"
                                                  Click="@(() => RequestTraceabilityAccess(decl.Id))" />
                                 }
+                                else if (status == "3")
+                                {
+                                    <span class="text-success">
+                                        <i class="bi bi-check-circle me-1"></i>
+                                        Terminé
+                                    </span>
+                                }
                                 else
                                 {
-                                    <span class="text-muted">Terminé</span>
+                                    <span class="text-muted">Inconnu</span>
                                 }
                             </Template>
                         </RadzenDataGridColumn>
@@ -190,6 +209,7 @@
     private List<DeclarationDto> activeDeclarations = new(); // Déclarations actives (statut 0 et 1)
     private List<DeclarationDto> completedDeclarations = new(); // Déclarations terminées (statut 2)
     private Dictionary<int, string> declarationStatuses = new(); // Cache des statuts
+    // Gestion des statuts : 0=Déclaration, 1=Maintenance, 2=Qualité, 3=Terminé
     
     // Variables pour le modal de vérification matricule
     private bool showMatriculeModal = false;
@@ -299,14 +319,20 @@
                 var status = await GetDeclarationStatus(declaration);
                 declarationStatuses[declaration.Id] = status;
                 
+                Logger.LogInformation("🔍 DÉCLARATION {DeclarationId} - Statut: {Status}", declaration.Id, status);
+                
+                // Le statut 2 doit rester 2 jusqu'à ce que l'utilisateur enregistre la traçabilité
+                
                 // Séparer les déclarations selon leur statut
-                if (status == "2")
+                if (status == "3")
                 {
                     completedDeclarations.Add(declaration);
+                    Logger.LogInformation("✅ DÉCLARATION {DeclarationId} ajoutée aux TERMINÉES (statut 3)", declaration.Id);
                 }
                 else
                 {
                     activeDeclarations.Add(declaration);
+                    Logger.LogInformation("✅ DÉCLARATION {DeclarationId} ajoutée aux ACTIVES (statut {Status})", declaration.Id, status);
                 }
             }
             
@@ -321,7 +347,7 @@
 
     private string GetDeclarationStatusSync(DeclarationDto declaration)
     {
-        // Retourner le statut depuis le cache
+        // Retourner directement le statut depuis le cache (statut réel de la base)
         return declarationStatuses.TryGetValue(declaration.Id, out var status) ? status : "0";
     }
 
@@ -330,6 +356,16 @@
         try
         {
             Logger.LogInformation("=== BOUTON ÉDITER CLIQUÉ - DeclarationId: {DeclarationId} ===", declarationId);
+            
+            // Vérifier le statut actuel
+            var currentStatus = GetDeclarationStatusSync(declarations.FirstOrDefault(d => d.Id == declarationId));
+            
+            // ✅ METTRE À JOUR LE STATUT À 1 (EN MAINTENANCE) seulement si c'est statut 0
+            if (currentStatus == "0")
+            {
+                await UpdateDeclarationStatus(declarationId, 1);
+                Logger.LogInformation("✅ Statut mis à jour de 0 à 1 (En maintenance)");
+            }
             
             // Préparer le modal inline
             currentDeclarationId = declarationId;
@@ -521,4 +557,49 @@
     }
 
     private void GoBack() => Nav.NavigateTo("/declarations");
+
+
+    private async Task UpdateDeclarationStatus(int declarationId, int newStatus)
+    {
+        try
+        {
+            Logger.LogInformation("🔄 Mise à jour du statut - DeclarationId: {DeclarationId}, Nouveau statut: {NewStatus}", declarationId, newStatus);
+            
+            // Récupérer la déclaration
+            var declaration = await Api.Declarations_GetByIdAsync(declarationId);
+            if (declaration == null)
+            {
+                Logger.LogError("Déclaration introuvable: {DeclarationId}", declarationId);
+                return;
+            }
+
+            // Préparer le DTO de mise à jour
+            var updateDto = new UpdateDeclarationDto
+            {
+                Id = declarationId,
+                PersonId = declaration.PersonId,
+                LineId = declaration.LineId,
+                ProblemId = declaration.ProblemId,
+                StartDowntime = declaration.StartDowntime,
+                TmpNumber = declaration.TmpNumber ?? string.Empty
+            };
+
+            // Mettre à jour le statut via l'API
+            await Api.Declarations_UpdateAsync(declarationId, newStatus, updateDto);
+            
+            // Mettre à jour le cache local
+            declarationStatuses[declarationId] = newStatus.ToString();
+            
+            Logger.LogInformation("✅ Statut mis à jour avec succès - DeclarationId: {DeclarationId}, Statut: {NewStatus}", declarationId, newStatus);
+            
+            // Recharger les déclarations pour refléter le changement
+            await LoadDeclarations();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "❌ Erreur lors de la mise à jour du statut - DeclarationId: {DeclarationId}, Statut: {NewStatus}", declarationId, newStatus);
+            Error = $"Erreur lors de la mise à jour du statut: {ex.Message}";
+        }
+    }
 }
+</AuthGuard>

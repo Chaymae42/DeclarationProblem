@@ -3,12 +3,29 @@
 @using Radzen.Blazor
 @using Declaration.Web.ApiClient
 @using StationDto = Declaration.Web.ApiClient.StationDto
+@using Declaration.Web.Services
 @using Microsoft.Extensions.Logging
 @inject ApiClient Api
 @inject NavigationManager Nav
 @inject ILogger<Declarations> Logger
+@inject SimpleAuthService AuthService
 
 <PageTitle>Liste des Déclarations</PageTitle>
+
+<AuthGuard>
+<style>
+    .temporary-visible {
+        animation: fadeOut 5s ease-in-out forwards;
+        border: 2px solid #28a745 !important;
+        box-shadow: 0 0 10px rgba(40, 167, 69, 0.5) !important;
+    }
+    
+    @@keyframes fadeOut {
+        0% { opacity: 1; }
+        70% { opacity: 1; }
+        100% { opacity: 0; }
+    }
+</style>
 
 <div class="container-fluid">
     <div class="row mb-3">
@@ -61,8 +78,8 @@
                                        ValueProperty="Value"
                                        Placeholder="Tous les projets"
                                        AllowClear="true"
-                                       Change="@OnClientFilterChanged"
-                                       class="w-100" />
+                                      Change="@OnClientFilterChanged"
+                                      class="w-100" />
                     </div>
                     <div class="col-md-3">
                         <RadzenLabel Text="Statut de ligne" />
@@ -85,8 +102,8 @@
                                        ValueProperty="Value"
                                        Placeholder="Toutes les lignes"
                                        AllowClear="true"
-                                       Change="@OnLineFilterChanged"
-                                       class="w-100" />
+                                      Change="@OnLineFilterChanged"
+                                      class="w-100" />
                     </div>
                     <div class="col-md-3">
                         <RadzenLabel Text="Station" />
@@ -118,7 +135,7 @@
             @foreach (var lineStatus in FilteredLineStatuses)
             {
                 <div class="col-md-6 col-lg-4 mb-4">
-                    <div class="card h-100 @GetLineCardClass(lineStatus.Status)">
+                    <div class="card h-100 @GetLineCardClass(lineStatus.Status) @GetTemporaryVisibilityClass(lineStatus)">
                         <div class="card-header d-flex justify-content-between align-items-center">
                             <h6 class="mb-0">
                                 <i class="bi bi-train-front me-2"></i>
@@ -164,8 +181,8 @@
                                     <div class="mb-2">
                                         <h6 class="mb-1">
                                             Déclaration #@firstDeclaration.Id
-                                            <RadzenBadge BadgeStyle="@GetDeclarationBadgeStyle(firstDeclaration.Status)" 
-                                                        Text="@GetDeclarationStatusText(firstDeclaration.Status)" 
+                                            <RadzenBadge BadgeStyle="@GetDeclarationBadgeStyle(firstDeclaration.Id, firstDeclaration.Status)" 
+                                                        Text="@GetDeclarationStatusText(firstDeclaration.Id, firstDeclaration.Status)" 
                                                         class="ms-2" />
                                         </h6>
                                         <p class="mb-1"><strong>Type:</strong> @firstDeclaration.ProblemName</p>
@@ -183,8 +200,8 @@
                                             <div class="border-start border-3 border-info ps-3 mb-2">
                                                 <h6 class="mb-1">
                                                     Déclaration #@declaration.Id
-                                                    <RadzenBadge BadgeStyle="@GetDeclarationBadgeStyle(declaration.Status)" 
-                                                                Text="@GetDeclarationStatusText(declaration.Status)" 
+                                                    <RadzenBadge BadgeStyle="@GetDeclarationBadgeStyle(declaration.Id, declaration.Status)" 
+                                                                Text="@GetDeclarationStatusText(declaration.Id, declaration.Status)" 
                                                                 class="ms-2" />
                                                 </h6>
                                                 <p class="mb-1"><strong>Type:</strong> @declaration.ProblemName</p>
@@ -231,6 +248,12 @@
     private List<DeclarationDto> AllDeclarations = new();
     private List<StationDto> Stations = new(); // Liste des stations
     private HashSet<int> ExpandedLines = new(); // Pour suivre quelles lignes sont étendues
+    
+    // Gestion des déclarations temporairement visibles après résolution
+    private Dictionary<int, DateTime> TemporarilyVisibleDeclarations = new(); // ID de déclaration -> heure d'ajout
+    private Timer? HideResolvedTimer;
+    
+    // Gestion des statuts : 0=Déclaration, 1=Maintenance, 2=Qualité, 3=Terminé
     
     // Filtres
     private string? ClientFilter;
@@ -310,19 +333,37 @@
             
             if (AllDeclarations.Any())
             {
-                Logger.LogDebug("Toutes les déclarations:");
+                Logger.LogInformation("🔍 TOUTES LES DÉCLARATIONS CHARGÉES:");
                 
                 foreach (var decl in AllDeclarations)
                 {
-                    Logger.LogDebug("Déclaration {DeclarationId}: Ligne {LineId}, Statut {Status}, Désactivée: {IsDisabled}, Date: {DeclarationDate}", 
+                    Logger.LogInformation("📋 DÉCLARATION {DeclarationId}: Ligne {LineId}, Statut {Status}, Désactivée: {IsDisabled}, Date: {DeclarationDate}", 
                         decl.Id, decl.LineId, decl.Status, decl.IsDisabled, decl.DeclarationDate);
                 }
+            }
+            else
+            {
+                Logger.LogWarning("⚠️ AUCUNE DÉCLARATION TROUVÉE DANS LA BASE DE DONNÉES!");
             }
             
             // Créer le statut SEULEMENT pour les lignes qui ont des déclarations
             var linesWithDeclarations = lines?.Where(line => HasDeclarations(line.Id, AllDeclarations)).ToList() ?? new();
-            Logger.LogInformation("Lignes avec déclarations: {LinesWithDeclarationsCount} sur {TotalLinesCount}", 
+            Logger.LogInformation("🔍 LIGNES AVEC DÉCLARATIONS: {LinesWithDeclarationsCount} sur {TotalLinesCount}", 
                 linesWithDeclarations.Count, lines?.Count() ?? 0);
+            
+            // Logs détaillés pour chaque ligne
+            foreach (var line in linesWithDeclarations)
+            {
+                var lineDeclarations = AllDeclarations.Where(d => d.LineId == line.Id).ToList();
+                Logger.LogInformation("📋 LIGNE {LineId} ({LineName}): {DeclarationsCount} déclarations", 
+                    line.Id, line.NameLine, lineDeclarations.Count);
+                
+                foreach (var decl in lineDeclarations)
+                {
+                    Logger.LogInformation("  - DÉCLARATION {DeclarationId}: Statut {Status}, Désactivée: {IsDisabled}", 
+                        decl.Id, decl.Status, decl.IsDisabled);
+                }
+            }
             
             LineStatuses = linesWithDeclarations.Select(line => new LineStatusInfo
             {
@@ -335,6 +376,9 @@
                 ActiveDeclarations = GetActiveDeclarations(line.Id, AllDeclarations), // Nouvelle liste
                 LastUpdate = DateTime.Now // À remplacer par la vraie date de mise à jour
             }).ToList();
+            
+            // Détecter les nouvelles déclarations résolues et les rendre temporairement visibles
+            DetectNewlyResolvedDeclarations();
             
             // Charger les options pour les filtres dropdown
             LoadFilterOptions();
@@ -352,15 +396,88 @@
         }
     }
 
+    private void DetectNewlyResolvedDeclarations()
+    {
+        try
+        {
+            // Trouver les déclarations qui viennent d'être résolues (statut 3)
+            var newlyResolvedDeclarations = AllDeclarations
+                .Where(d => d.Status == 3 && !TemporarilyVisibleDeclarations.ContainsKey(d.Id))
+                .ToList();
 
+            foreach (var declaration in newlyResolvedDeclarations)
+            {
+                Logger.LogInformation("Nouvelle déclaration résolue détectée: {DeclarationId}", declaration.Id);
+                
+                // Ajouter à la liste des déclarations temporairement visibles
+                TemporarilyVisibleDeclarations[declaration.Id] = DateTime.Now;
+                
+                // Programmer la disparition après 5 secondes
+                _ = Task.Delay(5000).ContinueWith(_ => HideResolvedDeclaration(declaration.Id));
+            }
+
+            // Nettoyer les anciennes entrées (plus de 10 secondes)
+            var cutoffTime = DateTime.Now.AddSeconds(-10);
+            var toRemove = TemporarilyVisibleDeclarations
+                .Where(kvp => kvp.Value < cutoffTime)
+                .Select(kvp => kvp.Key)
+                .ToList();
+
+            foreach (var id in toRemove)
+            {
+                TemporarilyVisibleDeclarations.Remove(id);
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Erreur lors de la détection des déclarations résolues");
+        }
+    }
+
+    private async Task HideResolvedDeclaration(int declarationId)
+    {
+        try
+        {
+            Logger.LogInformation("Masquage de la déclaration résolue: {DeclarationId}", declarationId);
+            
+            // Retirer de la liste temporaire
+            TemporarilyVisibleDeclarations.Remove(declarationId);
+            
+            // Recharger les filtres pour mettre à jour l'affichage
+            await InvokeAsync(() =>
+            {
+                ApplyFilters();
+                StateHasChanged();
+            });
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Erreur lors du masquage de la déclaration {DeclarationId}", declarationId);
+        }
+    }
 
     // Vérifier si une ligne a des déclarations (actives ou non)
     private bool HasDeclarations(int lineId, IEnumerable<DeclarationDto>? declarations)
     {
-        if (declarations == null) return false;
+        if (declarations == null) 
+        {
+            Logger.LogWarning("⚠️ HasDeclarations: declarations est null pour la ligne {LineId}", lineId);
+            return false;
+        }
         
         // Vérifier s'il y a au moins une déclaration pour cette ligne (même désactivée)
-        return declarations.Any(d => d.LineId == lineId);
+        var hasDeclarations = declarations.Any(d => d.LineId == lineId);
+        Logger.LogDebug("🔍 HasDeclarations: Ligne {LineId} a des déclarations: {HasDeclarations}", lineId, hasDeclarations);
+        
+        if (hasDeclarations)
+        {
+            var lineDeclarations = declarations.Where(d => d.LineId == lineId).ToList();
+            Logger.LogDebug("📋 Ligne {LineId} a {Count} déclarations: {Declarations}", 
+                lineId, lineDeclarations.Count, 
+                string.Join(", ", lineDeclarations.Select(d => $"ID:{d.Id}(Statut:{d.Status})")));
+        }
+        
+        return hasDeclarations;
     }
 
     private string GetLineStatus(LineDto line, IEnumerable<DeclarationDto>? declarations)
@@ -372,18 +489,8 @@
         
         if (activeDeclaration == null) return "2"; // Pas de déclaration active = OK
         
-        // Vérifier s'il y a une action de maintenance pour cette déclaration
-        var hasMaintenanceAction = CheckIfHasMaintenanceAction(activeDeclaration.Id);
-        
-        if (!hasMaintenanceAction)
-        {
-            return "0"; // Pas d'action de maintenance = Déclaration faite (Rouge)
-        }
-        else
-        {
-            // ✅ UTILISER LE STATUT RÉEL DE LA BASE DE DONNÉES
+        // ✅ UTILISER DIRECTEMENT LE STATUT DE LA DÉCLARATION
             return activeDeclaration.Status.ToString();
-        }
     }
 
     private DeclarationDto? GetActiveDeclaration(int lineId, IEnumerable<DeclarationDto>? declarations)
@@ -420,10 +527,17 @@
         if (declarations == null) return new();
         
         // Récupérer TOUTES les déclarations actives (statut 0, 1 et 2) et non désactivées pour cette ligne
-        var activeDeclarations = declarations.Where(d => d.LineId == lineId && !d.IsDisabled && (d.Status == 0 || d.Status == 1 || d.Status == 2)).ToList();
+        var allLineDeclarations = declarations.Where(d => d.LineId == lineId).ToList();
+        var activeDeclarations = allLineDeclarations.Where(d => !d.IsDisabled && (d.Status == 0 || d.Status == 1 || d.Status == 2)).ToList();
         
-        Logger.LogDebug("{ActiveDeclarationsCount} déclarations actives trouvées pour la ligne {LineId}", 
-            activeDeclarations.Count, lineId);
+        Logger.LogInformation("🔍 LIGNE {LineId}: {AllCount} déclarations totales, {ActiveCount} actives", 
+            lineId, allLineDeclarations.Count, activeDeclarations.Count);
+        
+        foreach (var decl in allLineDeclarations)
+        {
+            Logger.LogInformation("📋 DÉCLARATION {DeclarationId}: Statut {Status}, Désactivée: {IsDisabled}", 
+                decl.Id, decl.Status, decl.IsDisabled);
+        }
         
         return activeDeclarations;
     }
@@ -438,19 +552,29 @@
 
 
 
-    private BadgeStyle GetDeclarationBadgeStyle(int status) => status switch
+    private BadgeStyle GetDeclarationBadgeStyle(int declarationId, int status) 
     {
-        0 => BadgeStyle.Danger,
-        1 => BadgeStyle.Warning,
+        return status switch
+        {
+            0 => BadgeStyle.Danger,    // Rouge pour "Déclaration faite"
+            1 => BadgeStyle.Info,      // Bleu pour "En maintenance"
+            2 => BadgeStyle.Warning,   // Orange pour "En cours de qualité"
+            3 => BadgeStyle.Success,   // Vert pour "Résolution terminée"
         _ => BadgeStyle.Secondary
     };
+    }
 
-    private string GetDeclarationStatusText(int status) => status switch
+    private string GetDeclarationStatusText(int declarationId, int status) 
+    {
+        return status switch
     {
         0 => "🔴 Déclaration faite",
         1 => "🔵 En maintenance",
+            2 => "🟠 En cours de qualité",
+            3 => "🟢 Résolution terminée",
         _ => "⚪ Inconnu"
     };
+    }
 
 
     // Charger les options pour les filtres dropdown
@@ -481,8 +605,12 @@
     {
         var query = LineStatuses.AsQueryable();
         
-        // Filtrer automatiquement les déclarations résolues (statut "3")
-        query = query.Where(l => l.Status != "3");
+        Logger.LogDebug("Application des filtres - Total lignes: {TotalCount}, Temporairement visibles: {TemporaryCount}", 
+            LineStatuses.Count, TemporarilyVisibleDeclarations.Count);
+        
+        // Filtrer automatiquement les déclarations résolues (statut "3") sauf celles temporairement visibles
+        query = query.Where(l => l.Status != "3" || HasTemporaryVisibleDeclaration(l));
+
         
         if (!string.IsNullOrWhiteSpace(ClientFilter))
         {
@@ -491,7 +619,7 @@
         
         if (!string.IsNullOrEmpty(StatusFilter))
         {
-            query = query.Where(l => l.Status == StatusFilter);
+            query = query.Where(l => HasDeclarationWithStatus(l, StatusFilter));
         }
         
         if (!string.IsNullOrWhiteSpace(LineFilter))
@@ -579,6 +707,51 @@
         _ => "alert-info"
     };
 
+    private string GetTemporaryVisibilityClass(LineStatusInfo lineStatus)
+    {
+        // Vérifier si cette ligne a une déclaration temporairement visible
+        var hasTemporaryDeclaration = lineStatus.ActiveDeclarations
+            .Any(d => TemporarilyVisibleDeclarations.ContainsKey(d.Id));
+        
+        return hasTemporaryDeclaration ? "temporary-visible" : "";
+    }
+
+
+    // Méthode pour vérifier si une ligne a des déclarations avec un statut spécifique (en prenant en compte le statut visuel)
+    private bool HasDeclarationWithStatus(LineStatusInfo lineStatus, string statusFilter)
+    {
+        foreach (var declaration in lineStatus.ActiveDeclarations)
+        {
+            // Déterminer le statut visuel de la déclaration
+            var visualStatus = GetVisualDeclarationStatus(declaration.Id, declaration.Status);
+            
+            if (visualStatus == statusFilter)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Méthode pour obtenir le statut visuel d'une déclaration
+    private string GetVisualDeclarationStatus(int declarationId, int realStatus)
+    {
+        // Retourner directement le statut réel
+        return realStatus.ToString();
+    }
+
+    private bool HasTemporaryVisibleDeclaration(LineStatusInfo lineStatus)
+    {
+        var firstDeclaration = lineStatus.ActiveDeclarations.FirstOrDefault();
+        if (firstDeclaration == null) return false;
+        
+        var isTemporary = TemporarilyVisibleDeclarations.ContainsKey(firstDeclaration.Id);
+        Logger.LogDebug("Déclaration {DeclarationId} (statut {Status}) - Temporairement visible: {IsTemporary}", 
+            firstDeclaration.Id, lineStatus.Status, isTemporary);
+        
+        return isTemporary;
+    }
+
 
 
     public class LineStatusInfo
@@ -611,3 +784,4 @@
         public string Text { get; set; } = string.Empty;
     }
 }
+</AuthGuard>

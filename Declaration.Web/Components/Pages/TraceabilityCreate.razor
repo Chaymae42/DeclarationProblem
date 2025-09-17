@@ -2,11 +2,41 @@
 @using Radzen
 @using Radzen.Blazor
 @using Declaration.Web.ApiClient
+@using Declaration.Web.Services
 @inject ApiClient Api
 @inject NavigationManager Nav
 @inject ILogger<TraceabilityCreate> Logger
+@inject SimpleAuthService AuthService
 
 <PageTitle>Créer une Traçabilité</PageTitle>
+
+@if (!AuthService.IsAuthenticated)
+{
+    <div class="container-fluid vh-100 d-flex align-items-center justify-content-center bg-light">
+        <div class="row w-100 justify-content-center">
+            <div class="col-md-6 col-lg-4">
+                <div class="card shadow-lg border-0">
+                    <div class="card-body p-5 text-center">
+                        <div class="mb-4">
+                            <i class="bi bi-shield-exclamation text-warning" style="font-size: 4rem;"></i>
+                        </div>
+                        <h3 class="text-warning mb-3">Accès non autorisé</h3>
+                        <p class="text-muted mb-4">
+                            Vous devez être connecté pour accéder à cette page.
+                        </p>
+                        <RadzenButton Text="Retour à l'accueil"
+                                     Icon="home"
+                                     ButtonStyle="ButtonStyle.Primary"
+                                     Click="@(() => Nav.NavigateTo("/"))"
+                                     class="btn btn-primary" />
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+else
+{
 
 <div class="container-fluid">
     <div class="d-flex justify-content-between align-items-center mb-3">
@@ -131,6 +161,9 @@
 
     protected override async Task OnInitializedAsync()
     {
+        // Initialiser l'authentification
+        await AuthService.InitializeAsync();
+        
         // Récupérer l'ID de la déclaration depuis l'URL
         var uri = Nav.ToAbsoluteUri(Nav.Uri);
         var query = System.Web.HttpUtility.ParseQueryString(uri.Query);
@@ -282,7 +315,7 @@
                 }
             }
 
-            // ✅ METTRE À JOUR LE STATUT DE LA DÉCLARATION À 2 (EN COURS DE QUALITÉ)
+            // ✅ METTRE À JOUR LE STATUT DE LA DÉCLARATION À 3 (DÉCLARATION TERMINÉE)
             try
             {
                 Logger.LogInformation("=== MISE À JOUR DU STATUT DE LA DÉCLARATION ===");
@@ -300,8 +333,8 @@
                     TmpNumber = declaration.TmpNumber ?? string.Empty
                 };
                 
-                await Api.Declarations_UpdateAsync(Model.DeclarationId, 2, updateDto);
-                Logger.LogInformation("✅ STATUT DÉCLARATION MIS À JOUR: En cours de qualité (2)");
+                await Api.Declarations_UpdateAsync(Model.DeclarationId, 3, updateDto);
+                Logger.LogInformation("✅ STATUT DÉCLARATION MIS À JOUR: Déclaration terminée (3)");
             }
             catch (Exception statusEx)
             {
@@ -354,4 +387,5 @@
         public string? BeforeVerification { get; set; }
         public string? AfterVerification { get; set; }
     }
+}
 }

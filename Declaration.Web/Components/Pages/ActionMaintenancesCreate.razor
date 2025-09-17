@@ -2,12 +2,42 @@
 @using Radzen
 @using Radzen.Blazor
 @using Declaration.Web.ApiClient
+@using Declaration.Web.Services
 @inject ApiClient Api
 @inject NavigationManager Nav
 @inject ILogger<ActionMaintenancesCreate> Logger
+@inject SimpleAuthService AuthService
 @implements IDisposable
 
 <PageTitle>Créer une Action de Maintenance</PageTitle>
+
+@if (!AuthService.IsAuthenticated)
+{
+    <div class="container-fluid vh-100 d-flex align-items-center justify-content-center bg-light">
+        <div class="row w-100 justify-content-center">
+            <div class="col-md-6 col-lg-4">
+                <div class="card shadow-lg border-0">
+                    <div class="card-body p-5 text-center">
+                        <div class="mb-4">
+                            <i class="bi bi-shield-exclamation text-warning" style="font-size: 4rem;"></i>
+                        </div>
+                        <h3 class="text-warning mb-3">Accès non autorisé</h3>
+                        <p class="text-muted mb-4">
+                            Vous devez être connecté pour accéder à cette page.
+                        </p>
+                        <RadzenButton Text="Retour à l'accueil"
+                                     Icon="home"
+                                     ButtonStyle="ButtonStyle.Primary"
+                                     Click="@(() => Nav.NavigateTo("/"))"
+                                     class="btn btn-primary" />
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+else
+{
 
 <div class="container-fluid">
     <div class="d-flex justify-content-between align-items-center mb-3">
@@ -210,6 +240,9 @@
 
     protected override async Task OnInitializedAsync()
     {
+        // Initialiser l'authentification
+        await AuthService.InitializeAsync();
+        
         await LoadPageData();
         
         // ✅ DÉMARRER AUTOMATIQUEMENT LA MAINTENANCE
@@ -567,7 +600,7 @@
             // Vérifier si l'opération a réussi
             if (Success != null)
             {
-                // ✅ METTRE À JOUR LE STATUT DE LA DÉCLARATION À 1 (EN MAINTENANCE)
+                // ✅ METTRE À JOUR LE STATUT DE LA DÉCLARATION À 2 (EN COURS DE QUALITÉ)
                 try
                 {
                     Logger.LogInformation("=== MISE À JOUR DU STATUT DE LA DÉCLARATION ===");
@@ -585,8 +618,8 @@
                         TmpNumber = Model.TmpNumber ?? string.Empty
                     };
                     
-                    await Api.Declarations_UpdateAsync(Model.DeclarationId, 1, updateDto);
-                    Logger.LogInformation("✅ STATUT DÉCLARATION MIS À JOUR: En maintenance (1)");
+                    await Api.Declarations_UpdateAsync(Model.DeclarationId, 2, updateDto);
+                    Logger.LogInformation("✅ STATUT DÉCLARATION MIS À JOUR: En cours de qualité (2)");
                 }
                 catch (Exception statusEx)
                 {
@@ -794,11 +827,61 @@
                         Logger.LogInformation("🚀 Appel API MaintenanceActions_CreateAsync...");
                         await Api.MaintenanceActions_CreateAsync(createDto);
                         Logger.LogInformation("✅ HEURE DE DÉBUT MAINTENANCE ENREGISTRÉE");
+                        
+                        // Mettre à jour le statut de la déclaration à 2 (En cours de qualité)
+                        try
+                        {
+                            Logger.LogInformation("🔄 Mise à jour du statut de la déclaration {DeclarationId} à 2...", Model.DeclarationId);
+                            // Récupérer les vraies valeurs de la déclaration
+                            var declaration = await Api.Declarations_GetByIdAsync(Model.DeclarationId);
+                            
+                            var updateDto = new UpdateDeclarationDto
+                            {
+                                Id = Model.DeclarationId,
+                                PersonId = declaration.PersonId, // Vraie valeur
+                                LineId = declaration.LineId,   // Vraie valeur
+                                ProblemId = declaration.ProblemId, // Vraie valeur
+                                StartDowntime = declaration.StartDowntime, // Vraie valeur
+                                TmpNumber = declaration.TmpNumber ?? string.Empty // Vraie valeur
+                            };
+                            
+                            await Api.Declarations_UpdateAsync(Model.DeclarationId, 2, updateDto);
+                            Logger.LogInformation("✅ STATUT DÉCLARATION MIS À JOUR À 2 (En cours de qualité)");
+                        }
+                        catch (Exception statusEx)
+                        {
+                            Logger.LogError("❌ ERREUR MISE À JOUR STATUT: {Message}", statusEx.Message);
+                        }
                     }
                     catch (ApiException apiEx) when (apiEx.StatusCode == 204)
                     {
                         // Code 204 = No Content = Succès (création réussie)
                         Logger.LogInformation("✅ HEURE DE DÉBUT MAINTENANCE ENREGISTRÉE (Code 204 - No Content)");
+                        
+                        // Mettre à jour le statut de la déclaration à 2 (En cours de qualité)
+                        try
+                        {
+                            Logger.LogInformation("🔄 Mise à jour du statut de la déclaration {DeclarationId} à 2...", Model.DeclarationId);
+                            // Récupérer les vraies valeurs de la déclaration
+                            var declaration = await Api.Declarations_GetByIdAsync(Model.DeclarationId);
+                            
+                            var updateDto = new UpdateDeclarationDto
+                            {
+                                Id = Model.DeclarationId,
+                                PersonId = declaration.PersonId, // Vraie valeur
+                                LineId = declaration.LineId,   // Vraie valeur
+                                ProblemId = declaration.ProblemId, // Vraie valeur
+                                StartDowntime = declaration.StartDowntime, // Vraie valeur
+                                TmpNumber = declaration.TmpNumber ?? string.Empty // Vraie valeur
+                            };
+                            
+                            await Api.Declarations_UpdateAsync(Model.DeclarationId, 2, updateDto);
+                            Logger.LogInformation("✅ STATUT DÉCLARATION MIS À JOUR À 2 (En cours de qualité)");
+                        }
+                        catch (Exception statusEx)
+                        {
+                            Logger.LogError("❌ ERREUR MISE À JOUR STATUT: {Message}", statusEx.Message);
+                        }
                     }
                     catch (Exception ex)
                     {
@@ -888,4 +971,7 @@
         public int Id { get; set; }
         public string Name { get; set; } = string.Empty;
     }
+
+
+}
 }

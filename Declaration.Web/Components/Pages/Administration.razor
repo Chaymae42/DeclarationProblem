@@ -212,7 +212,7 @@
                                 <RadzenDropDown TValue="int" 
                                                @bind-Value="newLineForm.TeamLeaderId" 
                                                Name="TeamLeaderId"
-                                               Data="@(new List<PersonDto>())"
+                                               Data="@teamLeaders"
                                                TextProperty="FullName"
                                                ValueProperty="Id"
                                                Placeholder="Sélectionner un chef de ligne..."
@@ -388,7 +388,7 @@
                             <RadzenLabel Text="Sélectionner la personne à modifier *" />
                             <RadzenDropDown TValue="int" 
                                            @bind-Value="editPersonForm.SelectedPersonId" 
-                                           Data="@(new List<PersonDto>())"
+                                           Data="@persons"
                                            TextProperty="FullName"
                                            ValueProperty="Id"
                                            Placeholder="Choisir une personne..."
@@ -457,7 +457,7 @@
                             <RadzenLabel Text="Sélectionner la ligne à modifier *" />
                             <RadzenDropDown TValue="int" 
                                            @bind-Value="editLineForm.SelectedLineId" 
-                                           Data="@(new List<LineDto>())"
+                                           Data="@lines"
                                            TextProperty="NameLine"
                                            ValueProperty="Id"
                                            Placeholder="Choisir une ligne..."
@@ -573,7 +573,7 @@
                             <RadzenLabel Text="Sélectionner le problème à modifier *" />
                             <RadzenDropDown TValue="int" 
                                            @bind-Value="editProblemForm.SelectedProblemId" 
-                                           Data="@(new List<ProblemDto>())"
+                                           Data="@problems"
                                            TextProperty="Name"
                                            ValueProperty="Id"
                                            Placeholder="Choisir un problème..."
@@ -746,7 +746,7 @@
                             <RadzenLabel Text="Sélectionner le projet à modifier *" />
                             <RadzenDropDown TValue="int" 
                                            @bind-Value="editProjetForm.SelectedProjetId" 
-                                           Data="@(new List<ProjetDto>())"
+                                           Data="@projets"
                                            TextProperty="Name"
                                            ValueProperty="Id"
                                            Placeholder="Sélectionner un projet..."

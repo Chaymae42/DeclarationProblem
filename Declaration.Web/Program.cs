@@ -59,6 +59,12 @@ builder.Services.AddScoped<ApiClient>(sp =>
 // Service de session administrateur
 builder.Services.AddSingleton<IAdminSessionService, AdminSessionService>();
 
+// Service d'authentification simple
+builder.Services.AddScoped<SimpleAuthService>();
+
+// Enregistrer le composant AuthGuard
+builder.Services.AddScoped<Declaration.Web.Components.AuthGuard>();
+
 builder.Services.AddRadzenComponents();
 
 var app = builder.Build();
