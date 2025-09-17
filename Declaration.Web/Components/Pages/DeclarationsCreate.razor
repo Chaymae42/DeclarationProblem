@@ -708,7 +708,24 @@
             
             Logger.LogDebug("Matricule converti en PersonId: {PersonId}", personId);
 
-            // ÉTAPE 2: Créer le DTO de déclaration avec le matricule saisi
+            // ÉTAPE 2: Vérifier les données de la ligne sélectionnée
+            Logger.LogInformation("🔍 VÉRIFICATION LIGNE SÉLECTIONNÉE:");
+            Logger.LogInformation("  - LigneId sélectionnée: {LigneId}", declaration.LigneId);
+            
+            // Récupérer les informations de la ligne depuis l'API pour vérification
+            try
+            {
+                var lineInfo = await Api.Lines_GetByIdAsync(declaration.LigneId);
+                Logger.LogInformation("  - Nom de la ligne: {LineName}", lineInfo?.NameLine);
+                Logger.LogInformation("  - TeamLeader actuel: {TeamLeader}", lineInfo?.TeamLeader);
+                Logger.LogInformation("  - Customer: {Customer}", lineInfo?.Customer);
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError(ex, "❌ Erreur lors de la récupération des infos de ligne: {Error}", ex.Message);
+            }
+
+            // ÉTAPE 3: Créer le DTO de déclaration avec le matricule saisi
             var declarationDto = new Declaration.Web.ApiClient.CreateDeclarationDto
             {
                 LineId = declaration.LigneId,
@@ -721,7 +738,7 @@
             Logger.LogDebug("Envoi du DTO de déclaration : LineId={LineId}, StationId={StationId}, PersonId={PersonId}, ProblemId={ProblemId}, TmpNumber='{TmpNumber}'", 
                 declarationDto.LineId, declarationDto.StationId, declarationDto.PersonId, declarationDto.ProblemId, declarationDto.TmpNumber);
 
-            // ÉTAPE 3: Valider que tous les IDs existent
+            // ÉTAPE 4: Valider que tous les IDs existent
             Logger.LogDebug("Validation des IDs avant envoi...");
             
             // Vérifier que la ligne existe
@@ -747,10 +764,23 @@
 
             Logger.LogDebug("Tous les IDs validés, envoi à l'API...");
 
-            // ÉTAPE 4: Appeler l'API avec gestion d'erreur améliorée
+            // ÉTAPE 5: Appeler l'API avec gestion d'erreur améliorée
+            Logger.LogInformation("🚀 AVANT APPEL API - DTO envoyé:");
+            Logger.LogInformation("  - LineId: {LineId}", declarationDto.LineId);
+            Logger.LogInformation("  - PersonId: {PersonId}", declarationDto.PersonId);
+            Logger.LogInformation("  - StationId: {StationId}", declarationDto.StationId);
+            Logger.LogInformation("  - ProblemId: {ProblemId}", declarationDto.ProblemId);
+            Logger.LogInformation("  - TmpNumber: {TmpNumber}", declarationDto.TmpNumber);
+            
             Logger.LogDebug("🚀 AVANT appel API Declarations_CreateAsync");
             var createdDeclaration = await Api.Declarations_CreateAsync(declarationDto);
-            Logger.LogInformation("✅ Déclaration créée avec ID: {DeclarationId}", createdDeclaration.Id);
+            
+            Logger.LogInformation("✅ DÉCLARATION CRÉÉE - Réponse API:");
+            Logger.LogInformation("  - ID: {DeclarationId}", createdDeclaration.Id);
+            Logger.LogInformation("  - TeamLeader: {TeamLeader}", createdDeclaration.TeamLeader);
+            Logger.LogInformation("  - PersonId: {PersonId}", createdDeclaration.PersonId);
+            Logger.LogInformation("  - LineId: {LineId}", createdDeclaration.LineId);
+            Logger.LogInformation("  - Status: {Status}", createdDeclaration.Status);
             
             // --- LOGIQUE DE SUCCÈS AVEC DEBUG ---
 
