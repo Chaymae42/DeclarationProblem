@@ -1,5 +1,6 @@
 using Declaration.Web.ApiClient;
 using Declaration.Web.Components;
+using Declaration.Web.Services;
 using Serilog;
 using Radzen;
 
@@ -55,6 +56,18 @@ builder.Services.AddScoped<ApiClient>(sp =>
     return new ApiClient(apiBase, httpClient);
 });
 
+// Service de session administrateur
+builder.Services.AddSingleton<IAdminSessionService, AdminSessionService>();
+
+// Service d'authentification simple
+builder.Services.AddScoped<SimpleAuthService>();
+
+// Enregistrer le composant AuthGuard
+builder.Services.AddScoped<Declaration.Web.Components.AuthGuard>();
+
+// Services de notification
+builder.Services.AddScoped<Declaration.Application.Interfaces.INotificationBroadcaster, Declaration.Web.Services.SignalRBroadcaster>();
+
 builder.Services.AddRadzenComponents();
 
 var app = builder.Build();
@@ -76,7 +89,7 @@ app.UseRouting();
 app.UseAntiforgery();
 
 // SignalR Hub (d�commentez si vous l'utilisez)
-// app.MapHub<NotificationHub>("/hubs/notifications");
+app.MapHub<Declaration.Web.Hubs.NotificationHub>("/hubs/notifications");
 
 // Blazor Web App (.NET 8/9)
 app.MapStaticAssets();

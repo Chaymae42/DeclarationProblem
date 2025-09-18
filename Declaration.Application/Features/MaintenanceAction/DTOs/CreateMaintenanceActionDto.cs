@@ -20,4 +20,7 @@ public class CreateMaintenanceActionDto
     public string? Cavities { get; set; }
     public string? SonProblemChanged { get; set; }
     public string? Comments { get; set; }
+    
+    // Durée totale en minutes
+    public double? TotalMinutes { get; set; }
 }

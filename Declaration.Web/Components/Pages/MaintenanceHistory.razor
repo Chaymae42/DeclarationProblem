@@ -63,8 +63,7 @@
                                 </Template>
                             </RadzenDataGridColumn>
                             <RadzenDataGridColumn Property="LineName" Title="Ligne" Width="120px" />
-                            <RadzenDataGridColumn Property="ProblemName" Title="Problème" Width="150px" />
-                            <RadzenDataGridColumn Property="DefectTypeName" Title="Type de Défaut" Width="150px" />
+                            <RadzenDataGridColumn Property="ProblemName" Title="Type de Problème" Width="150px" />
                             <RadzenDataGridColumn Property="TeamLeader" Title="Chef de Ligne" Width="120px" />
                             <RadzenDataGridColumn Property="TmpNumber" Title="N° TMP" Width="100px" />
                             <RadzenDataGridColumn Title="Statut" Width="120px" TextAlign="TextAlign.Center">
@@ -128,7 +127,7 @@
         foreach (var declaration in declarations)
         {
             var status = GetDeclarationStatusSync(declaration);
-            if (status == "2") // Statut terminé
+            if (status == "3") // Statut terminé
             {
                 completedDeclarations.Add(declaration);
             }
@@ -137,52 +136,8 @@
 
     private string GetDeclarationStatusSync(DeclarationDto declaration)
     {
-        try
-        {
-            // Vérifier si la déclaration a une action de maintenance
-            var hasMaintenanceAction = Task.Run(async () => 
-            {
-                try
-                {
-                    var actions = await Api.MaintenanceActions_GetAllAsync();
-                    return actions.Any(a => a.DeclarationId == declaration.Id);
-                }
-                catch
-                {
-                    return false;
-                }
-            }).Result;
-
-            if (!hasMaintenanceAction)
-            {
-                return "0"; // Pas d'action de maintenance
-            }
-
-            // Vérifier si la déclaration a une traçabilité
-            var hasTraceability = Task.Run(async () => 
-            {
-                try
-                {
-                    var traceabilityHeaders = await Api.Traceability_GetAllHeadersAsync();
-                    return traceabilityHeaders.Any(t => t.DeclarationId == declaration.Id);
-                }
-                catch
-                {
-                    return false;
-                }
-            }).Result;
-
-            if (!hasTraceability)
-            {
-                return "1"; // En maintenance (action créée mais pas de traçabilité)
-            }
-
-            return "2"; // Terminé (action + traçabilité)
-        }
-        catch
-        {
-            return "0"; // Par défaut, considérer comme non traité
-        }
+        // Utiliser directement le statut de la déclaration depuis la base de données
+        return declaration.Status.ToString();
     }
 
     private void GoBack() => Nav.NavigateTo("/maintenance-actions");

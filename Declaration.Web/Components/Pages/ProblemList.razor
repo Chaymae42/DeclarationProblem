@@ -1,0 +1,345 @@
+@page "/problem-list"
+@rendermode InteractiveServer
+@using Radzen
+@using Radzen.Blazor
+@using Declaration.Web.ApiClient
+@using Microsoft.Extensions.Logging
+@using Declaration.Web.Components
+@inject ApiClient Api
+@inject NavigationManager Nav
+@inject DialogService DialogService
+@inject ILogger<ProblemList> Logger
+@inject NotificationService NotificationService
+
+<PageTitle>Liste des Problèmes</PageTitle>
+
+<div class="container-fluid">
+    <div class="row mb-3">
+        <div class="col-12 d-flex justify-content-between align-items-center">
+            <h3><i class="bi bi-exclamation-triangle me-2"></i> Liste des Problèmes</h3>
+            <RadzenButton Text="Retour à l'administration" 
+                         Icon="arrow_back" 
+                         Click="@GoBack" 
+                         ButtonStyle="ButtonStyle.Secondary" />
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(Error))
+    {
+        <RadzenAlert AlertStyle="AlertStyle.Danger" ShowCloseIcon="true" Close="@(() => Error = null)">
+            @Error
+        </RadzenAlert>
+    }
+
+    @if (!string.IsNullOrEmpty(Success))
+    {
+        <RadzenAlert AlertStyle="AlertStyle.Success" ShowCloseIcon="true" Close="@(() => Success = null)">
+            @Success
+        </RadzenAlert>
+    }
+
+    @if (Loading)
+    {
+        <div class="text-center">
+            <div class="spinner-border" role="status">
+                <span class="visually-hidden">Chargement...</span>
+            </div>
+            <p class="mt-2">Chargement des problèmes...</p>
+        </div>
+    }
+    else
+    {
+        <!-- Tableau des problèmes -->
+        <div class="card shadow-sm">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h6><i class="bi bi-table me-2"></i> Problèmes (@problems.Count)</h6>
+                <div class="d-flex align-items-center">
+                    <RadzenTextBox @bind-Value="searchText" 
+                                 Placeholder="Rechercher un problème..." 
+                                 class="me-2" 
+                                 style="width: 250px;" />
+                    <RadzenButton Icon="search" 
+                                 ButtonStyle="ButtonStyle.Light" 
+                                 Click="@SearchProblems" />
+                </div>
+            </div>
+            <div class="card-body">
+                @if (FilteredProblems.Any())
+                {
+                    <RadzenDataGrid Data="@FilteredProblems" 
+                                   TItem="ProblemDto" 
+                                   AllowPaging="true" 
+                                   AllowSorting="true" 
+                                   PageSize="10"
+                                   class="w-100">
+                        <Columns>
+                            <RadzenDataGridColumn Property="Id" Title="ID" Width="80px" />
+                            <RadzenDataGridColumn Property="NameProb" Title="Nom du problème" Width="200px" />
+                            <RadzenDataGridColumn Title="Modifier" Width="100px" TextAlign="TextAlign.Center">
+                                <Template Context="problem">
+                                    <RadzenButton Icon="edit" 
+                                                 ButtonStyle="ButtonStyle.Info" 
+                                                 Size="ButtonSize.Small"
+                                                 Click="@(() => EditProblem(problem))"
+                                                 Title="Modifier" />
+                                </Template>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn Title="Désactiver" Width="120px" TextAlign="TextAlign.Center">
+                                <Template Context="problem">
+                                    <RadzenButton Text="Désactiver" 
+                                                 Icon="person" 
+                                                 ButtonStyle="ButtonStyle.Danger" 
+                                                 Size="ButtonSize.Medium"
+                                                 Click="@(() => DisableProblem(problem))"
+                                                 Title="Désactiver" />
+                                </Template>
+                            </RadzenDataGridColumn>
+                        </Columns>
+                    </RadzenDataGrid>
+                }
+                else
+                {
+                    <div class="text-center text-muted py-5">
+                        <i class="bi bi-exclamation-triangle display-4"></i>
+                        <p class="mt-3">Aucun problème trouvé.</p>
+                        <p class="text-muted">Utilisez la page Administration pour ajouter des problèmes.</p>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+</div>
+
+<!-- Popup de modification des problèmes -->
+@if (showEditModal)
+{
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5><i class="bi bi-exclamation-triangle me-2"></i> Modifier le problème</h5>
+                    <RadzenButton Text="Fermer" 
+                                 Icon="close" 
+                                 ButtonStyle="ButtonStyle.Light" 
+                                 Click="@CloseEditModal" />
+                </div>
+                <div class="card-body">
+                    <RadzenTemplateForm TItem="EditProblemForm" Data="@editForm" Submit="@UpdateProblem">
+                        <div class="mb-3">
+                            <RadzenLabel Text="Nom du problème *" />
+                            <RadzenTextBox @bind-Value="editForm.NameProb" 
+                                         Name="NameProb" 
+                                         class="w-100" />
+                            <RadzenRequiredValidator Component="NameProb" Text="Le nom du problème est requis" />
+                        </div>
+                        
+                        <div class="d-flex gap-2">
+                            <RadzenButton Text="Mettre à jour" 
+                                         Icon="save" 
+                                         ButtonStyle="ButtonStyle.Success" 
+                                         ButtonType="ButtonType.Submit" 
+                                         class="flex-fill" />
+                            <RadzenButton Text="Annuler" 
+                                         Icon="cancel" 
+                                         ButtonStyle="ButtonStyle.Light" 
+                                         Click="@CloseEditModal" 
+                                         class="flex-fill" />
+                        </div>
+                    </RadzenTemplateForm>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private bool Loading = true;
+    private string? Error;
+    private string? Success;
+    private string searchText = string.Empty;
+    
+    private List<ProblemDto> problems = new();
+    private List<ProblemDto> FilteredProblems = new();
+    
+    // Variables pour le popup d'édition
+    private bool showEditModal = false;
+    private ProblemDto? selectedProblem;
+    private EditProblemForm editForm = new();
+    
+    // Variables pour le dialogue de confirmation
+    private bool showConfirmationDialog = false;
+    private string confirmationMessage = "";
+    private ProblemDto? problemToDisable = null;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadProblems();
+    }
+
+    private async Task LoadProblems()
+    {
+        try
+        {
+            Loading = true;
+            StateHasChanged();
+            
+            problems = (await Api.Problems_GetAllAsync()).ToList();
+            FilteredProblems = problems.ToList();
+            
+            Logger.LogInformation("Problèmes chargés: {Count}", problems.Count);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Erreur lors du chargement des problèmes");
+            Error = "Erreur lors du chargement des problèmes.";
+        }
+        finally
+        {
+            Loading = false;
+            StateHasChanged();
+        }
+    }
+
+    private void SearchProblems()
+    {
+        if (string.IsNullOrWhiteSpace(searchText))
+        {
+            FilteredProblems = problems.ToList();
+        }
+        else
+        {
+            FilteredProblems = problems.Where(p => 
+                p.NameProb.Contains(searchText, StringComparison.OrdinalIgnoreCase) ||
+                p.Id.ToString().Contains(searchText, StringComparison.OrdinalIgnoreCase)
+            ).ToList();
+        }
+        StateHasChanged();
+    }
+
+    private void EditProblem(ProblemDto problem)
+    {
+        showEditModal = true;
+        selectedProblem = problem;
+        editForm = new EditProblemForm
+        {
+            NameProb = problem.NameProb
+        };
+        StateHasChanged();
+    }
+
+    private async Task DisableProblem(ProblemDto problem)
+    {
+        Logger.LogInformation("🚨 PROBLEMLIST: BOUTON CLIQUÉ ! Méthode DisableProblem appelée pour ID: {ProblemId}", problem.Id);
+        
+        // Stocker le problème à désactiver et afficher le dialogue
+        problemToDisable = problem;
+        confirmationMessage = $"Êtes-vous sûr de vouloir désactiver {problem.NameProb} ?";
+        showConfirmationDialog = true;
+        
+        Logger.LogInformation("💬 PROBLEMLIST: Dialogue de confirmation affiché pour {NameProb}", problem.NameProb);
+        StateHasChanged();
+    }
+
+    private async Task ConfirmDisable()
+    {
+        if (problemToDisable == null) return;
+        
+        Logger.LogInformation("✅ PROBLEMLIST: Confirmation reçue pour {NameProb}", problemToDisable.NameProb);
+        
+        try
+        {
+            Logger.LogInformation("🔄 PROBLEMLIST: Appel API Problems_DisableAsync pour ID: {ProblemId}", problemToDisable.Id);
+            
+            try
+            {
+                await Api.Problems_DisableAsync(problemToDisable.Id);
+                Logger.LogInformation("✅ PROBLEMLIST: API appelée avec succès - Status 200 reçu");
+            }
+            catch (Exception apiEx)
+            {
+                Logger.LogError(apiEx, "❌ PROBLEMLIST: Erreur API lors de la désactivation - {Message}", apiEx.Message);
+                throw;
+            }
+            
+            // Notification toast de succès
+            NotificationService.Notify(NotificationSeverity.Warning, "Problème désactivé", 
+                $"⚠️ Problème '{problemToDisable.NameProb}' désactivé avec succès !", 4000);
+            Logger.LogInformation("📢 PROBLEMLIST: Notification toast envoyée");
+            
+            Logger.LogInformation("🔄 PROBLEMLIST: Rechargement des données...");
+            await LoadProblems();
+            Logger.LogInformation("✅ PROBLEMLIST: Données rechargées - {Count} problèmes visibles", problems.Count);
+            
+            Success = "Problème désactivé avec succès !";
+            Logger.LogInformation("🎉 PROBLEMLIST: Désactivation terminée avec succès");
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "❌ PROBLEMLIST: Erreur lors de la désactivation du problème ID: {ProblemId}", problemToDisable.Id);
+            Error = "Erreur lors de la désactivation du problème.";
+        }
+        finally
+        {
+            // Nettoyer les variables
+            problemToDisable = null;
+            showConfirmationDialog = false;
+        }
+    }
+
+    private void CancelDisable()
+    {
+        Logger.LogInformation("❌ PROBLEMLIST: Désactivation annulée par l'utilisateur");
+        problemToDisable = null;
+        showConfirmationDialog = false;
+        StateHasChanged();
+    }
+
+    private void GoBack() => Nav.NavigateTo("/administration");
+
+    private void CloseEditModal()
+    {
+        showEditModal = false;
+        selectedProblem = null;
+        editForm = new();
+        StateHasChanged();
+    }
+
+    private async Task UpdateProblem(EditProblemForm form)
+    {
+        try
+        {
+            if (selectedProblem == null) return;
+
+            var dto = new UpdateProblemDto
+            {
+                NameProb = form.NameProb
+            };
+
+            await Api.Problems_UpdateAsync(selectedProblem.Id, dto);
+            
+            showEditModal = false;
+            selectedProblem = null;
+            editForm = new();
+            
+            await LoadProblems();
+            Success = "Problème modifié avec succès !";
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Erreur lors de la modification du problème");
+            Error = "Erreur lors de la modification du problème.";
+        }
+    }
+
+    public class EditProblemForm
+    {
+        public string NameProb { get; set; } = string.Empty;
+    }
+}
+
+<!-- Composant de confirmation personnalisé -->
+<ConfirmationDialog @bind-Visible="showConfirmationDialog" 
+                   Title="Confirmer la désactivation" 
+                   Message="@confirmationMessage"
+                   OnConfirm="ConfirmDisable"
+                   OnCancel="CancelDisable" />

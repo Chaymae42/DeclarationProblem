@@ -1,0 +1,346 @@
+@page "/defecttype-list"
+@rendermode InteractiveServer
+@using Radzen
+@using Radzen.Blazor
+@using Declaration.Web.ApiClient
+@using Microsoft.Extensions.Logging
+@using Declaration.Web.Components
+@inject ApiClient Api
+@inject NavigationManager Nav
+@inject DialogService DialogService
+@inject ILogger<DefectTypeList> Logger
+@inject NotificationService NotificationService
+
+<PageTitle>Liste des Types de Défauts</PageTitle>
+
+<div class="container-fluid">
+    <div class="row mb-3">
+        <div class="col-12 d-flex justify-content-between align-items-center">
+            <h3><i class="bi bi-tools me-2"></i> Liste des Types de Défauts</h3>
+            <RadzenButton Text="Retour à l'administration" 
+                         Icon="arrow_back" 
+                         Click="@GoBack" 
+                         ButtonStyle="ButtonStyle.Secondary" />
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(Error))
+    {
+        <RadzenAlert AlertStyle="AlertStyle.Danger" ShowCloseIcon="true" Close="@(() => Error = null)">
+            @Error
+        </RadzenAlert>
+    }
+
+    @if (!string.IsNullOrEmpty(Success))
+    {
+        <RadzenAlert AlertStyle="AlertStyle.Success" ShowCloseIcon="true" Close="@(() => Success = null)">
+            @Success
+        </RadzenAlert>
+    }
+
+    @if (Loading)
+    {
+        <div class="text-center">
+            <div class="spinner-border" role="status">
+                <span class="visually-hidden">Chargement...</span>
+            </div>
+            <p class="mt-2">Chargement des types de défauts...</p>
+        </div>
+    }
+    else
+    {
+        <!-- Tableau des types de défauts -->
+        <div class="card shadow-sm">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h6><i class="bi bi-table me-2"></i> Types de Défauts (@defectTypes.Count)</h6>
+                <div class="d-flex align-items-center">
+                    <RadzenTextBox @bind-Value="searchText" 
+                                 Placeholder="Rechercher un type de défaut..." 
+                                 class="me-2" 
+                                 style="width: 250px;" />
+                    <RadzenButton Icon="search" 
+                                 ButtonStyle="ButtonStyle.Light" 
+                                 Click="@SearchDefectTypes" />
+                </div>
+            </div>
+            <div class="card-body">
+                @if (FilteredDefectTypes.Any())
+                {
+                    <RadzenDataGrid Data="@FilteredDefectTypes" 
+                                   TItem="DefectTypeDto" 
+                                   AllowPaging="true" 
+                                   AllowSorting="true" 
+                                   PageSize="10"
+                                   class="w-100">
+                        <Columns>
+                            <RadzenDataGridColumn Property="Id" Title="ID" Width="80px" />
+                            <RadzenDataGridColumn Property="Name" Title="Libellé" Width="200px" />
+                            <RadzenDataGridColumn Title="Modifier" Width="100px" TextAlign="TextAlign.Center">
+                                <Template Context="defectType">
+                                    <RadzenButton Icon="edit" 
+                                                 ButtonStyle="ButtonStyle.Info" 
+                                                 Size="ButtonSize.Small"
+                                                 Click="@(() => EditDefectType(defectType))"
+                                                 Title="Modifier" />
+                                </Template>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn Title="Désactiver" Width="120px" TextAlign="TextAlign.Center">
+                                <Template Context="defectType">
+                                    <RadzenButton Text="Désactiver" 
+                                                 Icon="person" 
+                                                 ButtonStyle="ButtonStyle.Danger" 
+                                                 Size="ButtonSize.Medium"
+                                                 Click="@(() => DisableDefectType(defectType))"
+                                                 Title="Désactiver" />
+                                </Template>
+                            </RadzenDataGridColumn>
+                        </Columns>
+                    </RadzenDataGrid>
+                }
+                else
+                {
+                    <div class="text-center text-muted py-5">
+                        <i class="bi bi-tools display-4"></i>
+                        <p class="mt-3">Aucun type de défaut trouvé.</p>
+                        <p class="text-muted">Utilisez la page Administration pour ajouter des types de défauts.</p>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+</div>
+
+<!-- Popup de modification des types de défauts -->
+@if (showEditModal)
+{
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5><i class="bi bi-tools me-2"></i> Modifier le type de défaut</h5>
+                    <RadzenButton Text="Fermer" 
+                                 Icon="close" 
+                                 ButtonStyle="ButtonStyle.Light" 
+                                 Click="@CloseEditModal" />
+                </div>
+                <div class="card-body">
+                    <RadzenTemplateForm TItem="EditDefectTypeForm" Data="@editForm" Submit="@UpdateDefectType">
+                        <div class="mb-3">
+                            <RadzenLabel Text="Libellé *" />
+                            <RadzenTextBox @bind-Value="editForm.Name" 
+                                         Name="Name" 
+                                         class="w-100" />
+                            <RadzenRequiredValidator Component="Name" Text="Le libellé est requis" />
+                        </div>
+                        
+                        <div class="d-flex gap-2">
+                            <RadzenButton Text="Mettre à jour" 
+                                         Icon="save" 
+                                         ButtonStyle="ButtonStyle.Success" 
+                                         ButtonType="ButtonType.Submit" 
+                                         class="flex-fill" />
+                            <RadzenButton Text="Annuler" 
+                                         Icon="cancel" 
+                                         ButtonStyle="ButtonStyle.Light" 
+                                         Click="@CloseEditModal" 
+                                         class="flex-fill" />
+                        </div>
+                    </RadzenTemplateForm>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private bool Loading = true;
+    private string? Error;
+    private string? Success;
+    private string searchText = string.Empty;
+    
+    private List<DefectTypeDto> defectTypes = new();
+    private List<DefectTypeDto> FilteredDefectTypes = new();
+    
+    // Variables pour le popup d'édition
+    private bool showEditModal = false;
+    private DefectTypeDto? selectedDefectType;
+    private EditDefectTypeForm editForm = new();
+    
+    // Variables pour le dialogue de confirmation
+    private bool showConfirmationDialog = false;
+    private string confirmationMessage = "";
+    private DefectTypeDto? defectTypeToDisable = null;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadDefectTypes();
+    }
+
+    private async Task LoadDefectTypes()
+    {
+        try
+        {
+            Loading = true;
+            StateHasChanged();
+            
+            defectTypes = (await Api.DefectTypes_GetAllAsync()).ToList();
+            FilteredDefectTypes = defectTypes.ToList();
+            
+            Logger.LogInformation("Types de défauts chargés: {Count}", defectTypes.Count);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Erreur lors du chargement des types de défauts");
+            Error = "Erreur lors du chargement des types de défauts.";
+        }
+        finally
+        {
+            Loading = false;
+            StateHasChanged();
+        }
+    }
+
+    private void SearchDefectTypes()
+    {
+        if (string.IsNullOrWhiteSpace(searchText))
+        {
+            FilteredDefectTypes = defectTypes.ToList();
+        }
+        else
+        {
+            FilteredDefectTypes = defectTypes.Where(d => 
+                d.Name.Contains(searchText, StringComparison.OrdinalIgnoreCase) ||
+                d.Id.ToString().Contains(searchText, StringComparison.OrdinalIgnoreCase)
+            ).ToList();
+        }
+        StateHasChanged();
+    }
+
+    private void EditDefectType(DefectTypeDto defectType)
+    {
+        showEditModal = true;
+        selectedDefectType = defectType;
+        editForm = new EditDefectTypeForm
+        {
+            Name = defectType.Name
+        };
+        StateHasChanged();
+    }
+
+    private async Task DisableDefectType(DefectTypeDto defectType)
+    {
+        Logger.LogInformation("🚨 DEFECTTYPELIST: BOUTON CLIQUÉ ! Méthode DisableDefectType appelée pour ID: {DefectTypeId}", defectType.Id);
+        
+        // Stocker le type de défaut à désactiver et afficher le dialogue
+        defectTypeToDisable = defectType;
+        confirmationMessage = $"Êtes-vous sûr de vouloir désactiver {defectType.Name} ?";
+        showConfirmationDialog = true;
+        
+        Logger.LogInformation("💬 DEFECTTYPELIST: Dialogue de confirmation affiché pour {Name}", defectType.Name);
+        StateHasChanged();
+    }
+
+    private async Task ConfirmDisable()
+    {
+        if (defectTypeToDisable == null) return;
+        
+        Logger.LogInformation("✅ DEFECTTYPELIST: Confirmation reçue pour {Name}", defectTypeToDisable.Name);
+        
+        try
+        {
+            Logger.LogInformation("🔄 DEFECTTYPELIST: Appel API DefectTypes_DisableAsync pour ID: {DefectTypeId}", defectTypeToDisable.Id);
+            
+            try
+            {
+                await Api.DefectTypes_DisableAsync(defectTypeToDisable.Id);
+                Logger.LogInformation("✅ DEFECTTYPELIST: API appelée avec succès - Status 200 reçu");
+            }
+            catch (Exception apiEx)
+            {
+                Logger.LogError(apiEx, "❌ DEFECTTYPELIST: Erreur API lors de la désactivation - {Message}", apiEx.Message);
+                throw;
+            }
+            
+            // Notification toast de succès
+            NotificationService.Notify(NotificationSeverity.Warning, "Type de défaut désactivé", 
+                $"⚠️ Type de défaut '{defectTypeToDisable.Name}' désactivé avec succès !", 4000);
+            Logger.LogInformation("📢 DEFECTTYPELIST: Notification toast envoyée");
+            
+            Logger.LogInformation("🔄 DEFECTTYPELIST: Rechargement des données...");
+            await LoadDefectTypes();
+            Logger.LogInformation("✅ DEFECTTYPELIST: Données rechargées - {Count} types de défaut visibles", defectTypes.Count);
+            
+            Success = "Type de défaut désactivé avec succès !";
+            Logger.LogInformation("🎉 DEFECTTYPELIST: Désactivation terminée avec succès");
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "❌ DEFECTTYPELIST: Erreur lors de la désactivation du type de défaut ID: {DefectTypeId}", defectTypeToDisable.Id);
+            Error = "Erreur lors de la désactivation du type de défaut.";
+        }
+        finally
+        {
+            // Nettoyer les variables
+            defectTypeToDisable = null;
+            showConfirmationDialog = false;
+        }
+    }
+
+    private void CancelDisable()
+    {
+        Logger.LogInformation("❌ DEFECTTYPELIST: Désactivation annulée par l'utilisateur");
+        defectTypeToDisable = null;
+        showConfirmationDialog = false;
+        StateHasChanged();
+    }
+
+    private void GoBack() => Nav.NavigateTo("/administration");
+
+    private void CloseEditModal()
+    {
+        showEditModal = false;
+        selectedDefectType = null;
+        editForm = new();
+        StateHasChanged();
+    }
+
+    private async Task UpdateDefectType(EditDefectTypeForm form)
+    {
+        try
+        {
+            if (selectedDefectType == null) return;
+
+            var dto = new DefectTypeDto
+            {
+                Id = selectedDefectType.Id,
+                Name = form.Name
+            };
+
+            await Api.DefectTypes_UpdateAsync(selectedDefectType.Id, dto);
+            
+            showEditModal = false;
+            selectedDefectType = null;
+            editForm = new();
+            
+            await LoadDefectTypes();
+            Success = "Type de défaut modifié avec succès !";
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Erreur lors de la modification du type de défaut");
+            Error = "Erreur lors de la modification du type de défaut.";
+        }
+    }
+
+    public class EditDefectTypeForm
+    {
+        public string Name { get; set; } = string.Empty;
+    }
+}
+
+<!-- Composant de confirmation personnalisé -->
+<ConfirmationDialog @bind-Visible="showConfirmationDialog" 
+                   Title="Confirmer la désactivation" 
+                   Message="@confirmationMessage"
+                   OnConfirm="ConfirmDisable"
+                   OnCancel="CancelDisable" />

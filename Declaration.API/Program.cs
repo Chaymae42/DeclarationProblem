@@ -38,6 +38,13 @@ builder.Services.AddInfrastructureServices(builder.Configuration);
 builder.Services.Configure<RabbitMqSettings>(
     builder.Configuration.GetSection("RabbitMqSettings"));
 
+// Services pour RabbitMQ Consumer
+builder.Services.AddScoped<Declaration.Application.Interfaces.INotificationBroadcaster, Declaration.Infrastructure.Services.NotificationBroadcaster>();
+builder.Services.AddScoped<Declaration.Application.Interfaces.INotificationService, Declaration.Application.Services.NotificationService>();
+
+// Consumer RabbitMQ comme service hébergé
+builder.Services.AddHostedService<Declaration.Infrastructure.Messaging.RabbitMqConsumer>();
+
 // DbContext avec SQL Server
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 builder.Services.AddDbContext<ApplicationDbContext>(options =>

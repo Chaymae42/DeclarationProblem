@@ -79,7 +79,7 @@ namespace Declaration.Infrastructure.Migrations
                     b.Property<int>("Status")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int")
-                        .HasDefaultValue(1);
+                        .HasDefaultValue(0);
 
                     b.Property<string>("TMPNumber")
                         .HasColumnType("nvarchar(max)");
@@ -370,6 +370,32 @@ namespace Declaration.Infrastructure.Migrations
                     b.ToTable("Problems");
                 });
 
+            modelBuilder.Entity("Declaration.Domain.Entities.Projet", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("IsDisabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("Projets");
+                });
+
             modelBuilder.Entity("Declaration.Domain.Entities.Station", b =>
                 {
                     b.Property<int>("Id")
@@ -491,10 +517,10 @@ namespace Declaration.Infrastructure.Migrations
                         .WithMany("Declarations")
                         .HasForeignKey("LineId1");
 
-                    b.HasOne("Declaration.Domain.Entities.Person", "Person")
+                    b.HasOne("Declaration.Domain.Entities.Person", null)
                         .WithMany("Declarations")
                         .HasForeignKey("PersonId")
-                        .OnDelete(DeleteBehavior.Restrict)
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.HasOne("Declaration.Domain.Entities.Problem", "Problem")
@@ -512,8 +538,6 @@ namespace Declaration.Infrastructure.Migrations
                         .HasForeignKey("StationId");
 
                     b.Navigation("Line");
-
-                    b.Navigation("Person");
 
                     b.Navigation("Problem");
 

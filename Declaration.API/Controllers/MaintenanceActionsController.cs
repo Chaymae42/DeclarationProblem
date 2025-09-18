@@ -67,4 +67,11 @@ public class MaintenanceActionsController : ControllerBase
         var result = await _mediator.Send(new GetOpenMaintenanceActionsQuery());
         return Ok(result);
     }
+
+    [HttpGet("server-time")]
+    public ActionResult<DateTime> GetServerTime()
+    {
+        // Retourner l'heure actuelle du serveur
+        return Ok(DateTime.Now);
+    }
 }

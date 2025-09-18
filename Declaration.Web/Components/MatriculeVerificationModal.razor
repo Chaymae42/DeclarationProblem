@@ -7,6 +7,7 @@
 @inject IJSRuntime JSRuntime
 @inject DialogService DialogService
 @inject ILogger<MatriculeVerificationModal> Logger
+@inject NavigationManager Nav
 
 
 <div class="p-4">
@@ -50,6 +51,8 @@
 @code {
     [Parameter] public string RequiredRole { get; set; } = string.Empty;
     [Parameter] public EventCallback OnSuccess { get; set; }
+    [Parameter] public int DeclarationId { get; set; }
+    [Parameter] public string AccessType { get; set; } = string.Empty;
 
     private VerificationModel verificationModel = new();
     private string? Error;
@@ -93,17 +96,38 @@
 
             Logger.LogInformation("Personne trouvée: {PersonName} avec le rôle: {PersonRole}", person.FullName, person.Role);
 
-            // Vérifier le rôle
-            if (!HasRequiredRole(person.Role, RequiredRole))
+            // Vérifier le rôle selon le type d'accès
+            var requiredRole = AccessType.ToLower() switch
             {
-                Error = $"Accès refusé. Rôle requis: {RequiredRole}";
-                Logger.LogWarning("Accès refusé pour le matricule: {Matricule} - Rôle: {PersonRole}, Rôle requis: {RequiredRole}", verificationModel.Matricule, person.Role, RequiredRole);
+                "maintenance" => "maintenance",
+                "traceability" => "qualité",
+                _ => "maintenance"
+            };
+            
+            if (!HasRequiredRole(person.Role, requiredRole))
+            {
+                Error = $"Accès refusé. Rôle requis: {requiredRole}";
+                Logger.LogWarning("Accès refusé pour le matricule: {Matricule} - Rôle: {PersonRole}, Rôle requis: {RequiredRole}", verificationModel.Matricule, person.Role, requiredRole);
                 return;
             }
 
             Logger.LogInformation("Vérification réussie pour le matricule: {Matricule}", verificationModel.Matricule);
-            // Succès - fermer le dialogue et retourner un résultat
+            
+            // Navigation vers la page appropriée selon le type d'accès
+            var navigationUrl = AccessType.ToLower() switch
+            {
+                "maintenance" => $"/actionmaintenances/create?declarationId={DeclarationId}",
+                "traceability" => $"/traceability/create?declarationId={DeclarationId}",
+                _ => $"/actionmaintenances/create?declarationId={DeclarationId}"
+            };
+            
+            Logger.LogInformation("Navigation vers: {NavigationUrl}", navigationUrl);
+            
+            // Fermer le dialogue et naviguer
             DialogService.Close(true);
+            
+            // Naviguer vers la page appropriée
+            Nav.NavigateTo(navigationUrl);
         }
         catch (Exception ex)
         {

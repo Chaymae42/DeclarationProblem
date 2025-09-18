@@ -80,11 +80,11 @@ namespace Declaration.API.Controllers
         [HttpPut("{id:int}/status/{status:int}")]
         public async Task<ActionResult> Update(int id, int status, [FromBody] UpdateDeclarationDto dto, CancellationToken ct)
         {
-            if (status is < 0 or > 2) return BadRequest("Statut invalide (0,1,2).");
+            if (status is < 0 or > 3) return BadRequest("Statut invalide (0,1,2,3).");
 
             if (id != dto.Id) return BadRequest("ID mismatch entre URL et corps de la requête.");
-            var success = await _mediator.Send(new UpdateDeclarationCommand(dto), ct);
-            return success ? NoContent() : NotFound();
+            var success = await _mediator.Send(new UpdateDeclarationCommand(dto, status), ct);
+            return success ? Ok("Déclaration mise à jour avec succès") : NotFound();
         }
 
         // DISABLE (Soft Delete)
@@ -92,7 +92,7 @@ namespace Declaration.API.Controllers
         public async Task<ActionResult> Disable(int id, CancellationToken ct)
         {
             var success = await _mediator.Send(new DisableDeclarationCommand(id), ct);
-            return success ? NoContent() : NotFound();
+            return success ? Ok("Déclaration désactivée avec succès") : NotFound();
         }
 
         // ⭐⭐⭐ NOUVELLE MÉTHODE : RESOLVE DECLARATION ⭐⭐⭐

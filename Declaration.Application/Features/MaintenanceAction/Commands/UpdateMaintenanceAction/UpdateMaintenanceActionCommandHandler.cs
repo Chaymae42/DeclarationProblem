@@ -33,6 +33,7 @@ public class UpdateMaintenanceActionCommandHandler : IRequestHandler<UpdateMaint
         e.DefectTypeId = d.DefectTypeId;
         e.RepairTime = d.RepairTime;
         e.EndTime = d.EndTime;
+        e.TotalMinutes = d.TotalMinutes;  // ✅ AJOUTER TotalMinutes
         e.TmpNumber = d.TmpNumber;
         e.TmpCode = d.TmpCode;
         e.ProbeChanged = probe;

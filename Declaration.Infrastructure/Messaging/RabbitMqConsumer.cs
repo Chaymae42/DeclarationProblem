@@ -6,6 +6,7 @@ using Declaration.Infrastructure.Configuration;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.DependencyInjection;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
 
@@ -15,8 +16,7 @@ namespace Declaration.Infrastructure.Messaging
     {
         private readonly RabbitMqSettings _s;
         private readonly ILogger<RabbitMqConsumer> _logger;
-        private readonly INotificationBroadcaster _broadcaster; // implémenté côté Web
-        private readonly INotificationService _notificationService; // pour persister/maj les notifs
+        private readonly IServiceScopeFactory _serviceScopeFactory;
 
         private IConnection? _conn;
         private IModel? _ch;
@@ -24,13 +24,11 @@ namespace Declaration.Infrastructure.Messaging
         public RabbitMqConsumer(
             IOptions<RabbitMqSettings> settings,
             ILogger<RabbitMqConsumer> logger,
-            INotificationBroadcaster broadcaster,
-            INotificationService notificationService)
+            IServiceScopeFactory serviceScopeFactory)
         {
             _s = settings.Value;
             _logger = logger;
-            _broadcaster = broadcaster;
-            _notificationService = notificationService;
+            _serviceScopeFactory = serviceScopeFactory;
         }
 
         protected override Task ExecuteAsync(CancellationToken stoppingToken)
@@ -73,6 +71,10 @@ namespace Declaration.Infrastructure.Messaging
             var c = new EventingBasicConsumer(_ch);
             c.Received += async (_, ea) =>
             {
+                using var scope = _serviceScopeFactory.CreateScope();
+                var notificationService = scope.ServiceProvider.GetRequiredService<INotificationService>();
+                var broadcaster = scope.ServiceProvider.GetRequiredService<INotificationBroadcaster>();
+
                 try
                 {
                     var json = Encoding.UTF8.GetString(ea.Body.ToArray());
@@ -83,7 +85,7 @@ namespace Declaration.Infrastructure.Messaging
                         var e = JsonSerializer.Deserialize<DeclarationCreatedEvent>(json)!;
 
                         // Persistance notification (optionnel)
-                        await _notificationService.CreateNotificationAsync(new()
+                        await notificationService.CreateNotificationAsync(new()
                         {
                             DeclarationId = e.DeclarationId,
                             Title = "🚨 Nouvelle Déclaration",
@@ -94,7 +96,7 @@ namespace Declaration.Infrastructure.Messaging
                         });
 
                         // TV: rouge
-                        await _broadcaster.BroadcastNewAsync(new
+                        await broadcaster.BroadcastNewAsync(new
                         {
                             id = e.DeclarationId,
                             title = "🚨 Nouvelle alerte",
@@ -107,7 +109,7 @@ namespace Declaration.Infrastructure.Messaging
                         var e = JsonSerializer.Deserialize<DeclarationResolvedEvent>(json)!;
 
                         // TV: vert puis disparition (géré côté client)
-                        await _broadcaster.BroadcastResolvedAsync(new
+                        await broadcaster.BroadcastResolvedAsync(new
                         {
                             incidentId = e.DeclarationId,
                             resolvedAt = e.ResolvedAt,

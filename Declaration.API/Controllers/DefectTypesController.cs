@@ -31,7 +31,7 @@ public class DefectTypesController : ControllerBase
     {
         if (dto.Id != id) return BadRequest("ID mismatch entre l'URL et le corps.");
         var ok = await _mediator.Send(new UpdateDefectTypeCommand(dto), ct);
-        return ok ? NoContent() : NotFound();
+        return ok ? Ok("Type de défaut mis à jour avec succès") : NotFound();
     }
 
     // DISABLE (soft delete)
@@ -39,7 +39,7 @@ public class DefectTypesController : ControllerBase
     public async Task<IActionResult> Disable(int id, CancellationToken ct)
     {
         var ok = await _mediator.Send(new DisableDefectTypeCommand(id), ct);
-        return ok ? NoContent() : NotFound();
+        return ok ? Ok("Type de défaut désactivé avec succès") : NotFound();
     }
 
     // GET by Id

@@ -1,35 +1,276 @@
 ﻿@page "/"
+@using Radzen
+@using Radzen.Blazor
+@using Declaration.Web.Components
+@using Declaration.Web.Services
 @inject NavigationManager Nav
+@inject DialogService DialogService
+@inject SimpleAuthService AuthService
+@inject ILogger<Home> Logger
 
 <PageTitle>Accueil</PageTitle>
 
 <div class="container-fluid">
-    <div class="row justify-content-center">
-        <div class="col-md-8 text-center">
-            <div class="card shadow">
-                <div class="card-body p-5">
-                    <h1 class="display-4 mb-4">
-                        <i class="bi bi-gear-fill text-primary"></i>
-                        Système de Déclaration
-                    </h1>
-                    <p class="lead mb-4">
-                        Bienvenue dans le système de gestion des déclarations et de maintenance
-                    </p>
-                    <div class="d-grid gap-2 d-md-block">
-                        <button class="btn btn-primary btn-lg" @onclick="GoToLogin">
-                            <i class="bi bi-person-circle me-2"></i>
-                            Se connecter
-                        </button>
+    @if (ShowLogin)
+    {
+        <!-- Affichage du login avec vérification de matricule -->
+        <div class="row justify-content-center">
+            <div class="col-md-6">
+                <div class="card shadow">
+                    <div class="card-header text-center">
+                        <h4 class="mb-0">
+                            <i class="bi bi-shield-lock text-warning me-2"></i>
+                            Vérification d'accès
+                        </h4>
+                    </div>
+                    <div class="card-body">
+                        <div class="text-center mb-4">
+                            <p class="text-muted">Entrez votre matricule pour continuer</p>
+                            <div class="alert alert-info">
+                                <i class="bi bi-info-circle me-2"></i>
+                                <strong>Rôle requis :</strong> @GetRequiredRoleText()
+                            </div>
+                        </div>
+                        
+                        <RadzenTemplateForm TItem="VerificationModel" Data="@verificationModel" Submit="@HandleVerification">
+                            <div class="mb-3">
+                                <RadzenLabel Text="Matricule *" />
+                                <RadzenTextBox @bind-Value="verificationModel.Matricule" 
+                                             Name="Matricule"
+                                             Placeholder="Entrez votre matricule"
+                                             class="w-100"
+                                             autocomplete="off"
+                                             spellcheck="false" />
+                                <RadzenRequiredValidator Component="Matricule" Text="Le matricule est requis" />
+                            </div>
+
+                            <div class="d-grid gap-2">
+                                <RadzenButton Text="Vérifier" 
+                                            ButtonStyle="ButtonStyle.Primary" 
+                                            ButtonType="ButtonType.Submit" 
+                                            class="w-100" />
+                                <RadzenButton Text="Annuler" 
+                                            ButtonStyle="ButtonStyle.Light" 
+                                            Click="@CancelVerification" 
+                                            class="w-100" />
+                            </div>
+                        </RadzenTemplateForm>
                     </div>
                 </div>
             </div>
         </div>
-    </div>
+    }
+    else
+    {
+        @if (AuthService.IsAuthenticated)
+        {
+            <!-- Redirection automatique vers la création de déclaration -->
+            <div class="row justify-content-center">
+                <div class="col-md-6">
+                    <div class="card shadow">
+                        <div class="card-body p-5 text-center">
+                            <div class="spinner-border text-primary mb-3" role="status">
+                                <span class="visually-hidden">Chargement...</span>
+                            </div>
+                            <h4 class="mb-3">Redirection en cours...</h4>
+                            <p class="text-muted">Vous allez être redirigé vers la page de création de déclaration</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+        else
+        {
+            <!-- Page d'accueil pour utilisateur non connecté -->
+            <div class="row justify-content-center">
+                <div class="col-md-6">
+                    <div class="card shadow">
+                        <div class="card-body p-5">
+                            <div class="text-center mb-4">
+                                <i class="bi bi-shield-lock text-primary mb-3" style="font-size: 3rem;"></i>
+                                <h1 class="h3 mb-2">Système de Déclaration</h1>
+                                <p class="text-muted">Bienvenue dans le système de gestion des déclarations et de maintenance</p>
+                            </div>
+
+                            @if (!string.IsNullOrEmpty(Error))
+                            {
+                                <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                                    <i class="bi bi-exclamation-triangle me-2"></i>
+                                    @Error
+                                    <button type="button" class="btn-close" @onclick="() => Error = null"></button>
+                                </div>
+                            }
+
+                            <RadzenTemplateForm TItem="LoginForm" Data="@loginForm" Submit="@HandleLogin">
+                                <div class="mb-3">
+                                    <label for="matricule" class="form-label">
+                                        <i class="bi bi-person-badge me-1"></i>
+                                        Matricule
+                                    </label>
+                                    <RadzenTextBox Name="matricule"
+                                                 TValue="string"
+                                                 @bind-Value="@loginForm.Matricule"
+                                                 Placeholder="Entrez votre matricule"
+                                                 autocomplete="off"
+                                                 autocorrect="off"
+                                                 spellcheck="false"
+                                                 class="form-control" />
+                                </div>
+
+                                <div class="d-grid">
+                                    <RadzenButton Text="@(IsLoading ? "Connexion..." : "Se connecter")"
+                                                 Icon="@(IsLoading ? "hourglass_empty" : "login")"
+                                                 ButtonStyle="ButtonStyle.Primary"
+                                                 ButtonType="ButtonType.Submit"
+                                                 Disabled="@IsLoading"
+                                                 class="btn btn-primary btn-lg" />
+                                </div>
+                            </RadzenTemplateForm>
+
+                            <div class="text-center mt-4">
+                                <small class="text-muted">
+                                    <i class="bi bi-info-circle me-1"></i>
+                                    Contactez votre administrateur si vous n'avez pas de matricule
+                                </small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    }
 </div>
 
 @code {
+    private bool ShowLogin = false;
+    private string? ActionType;
+    private int? DeclarationId;
+    private VerificationModel verificationModel = new();
+    
+    // Variables pour l'authentification
+    private LoginForm loginForm = new();
+    private bool IsLoading = false;
+    private string? Error;
+
+    protected override void OnInitialized()
+    {
+        // Récupérer les paramètres de l'URL
+        var uri = Nav.ToAbsoluteUri(Nav.Uri);
+        var query = System.Web.HttpUtility.ParseQueryString(uri.Query);
+        
+        ActionType = query["action"];
+        if (int.TryParse(query["declarationId"], out var id))
+        {
+            DeclarationId = id;
+        }
+        
+        // Afficher le login si des paramètres sont présents
+        ShowLogin = !string.IsNullOrEmpty(ActionType) && DeclarationId.HasValue;
+        
+        // Rediriger automatiquement si l'utilisateur est déjà authentifié
+        if (AuthService.IsAuthenticated && !ShowLogin)
+        {
+            Nav.NavigateTo("/declarations/create");
+        }
+    }
+
+    private string GetRequiredRoleText()
+    {
+        return ActionType switch
+        {
+            "maintenance" => "Maintenance",
+            "qualite" => "Qualité",
+            _ => "Non spécifié"
+        };
+    }
+
+    private async Task HandleVerification()
+    {
+        try
+        {
+            // Ici vous pouvez ajouter la logique de vérification du matricule
+            // Pour l'instant, on simule une vérification réussie
+            
+            if (ActionType == "maintenance")
+            {
+                Nav.NavigateTo($"/actionmaintenances/create?declarationId={DeclarationId}");
+            }
+            else if (ActionType == "qualite")
+            {
+                Nav.NavigateTo($"/traceability/create?declarationId={DeclarationId}");
+            }
+        }
+        catch (Exception ex)
+        {
+            // Gérer les erreurs
+        }
+    }
+
+    private void CancelVerification()
+    {
+        ShowLogin = false;
+        Nav.NavigateTo("/");
+    }
+
     private void GoToLogin()
     {
         Nav.NavigateTo("/login");
+    }
+
+    private async Task HandleLogin(LoginForm form)
+    {
+        if (IsLoading) return;
+
+        try
+        {
+            IsLoading = true;
+            Error = null;
+
+            Logger.LogInformation("Tentative de connexion avec le matricule: {Matricule}", form.Matricule);
+
+            if (string.IsNullOrWhiteSpace(form.Matricule))
+            {
+                Error = "Veuillez entrer votre matricule";
+                return;
+            }
+
+            var success = await AuthService.LoginAsync(form.Matricule);
+            
+            if (success)
+            {
+                Logger.LogInformation("Connexion réussie, redirection vers la création de déclaration");
+                Nav.NavigateTo("/declarations/create");
+            }
+            else
+            {
+                Error = "Matricule introuvable ou invalide. Veuillez vérifier votre matricule.";
+                Logger.LogWarning("Échec de la connexion avec le matricule: {Matricule}", form.Matricule);
+            }
+        }
+        catch (Exception ex)
+        {
+            Error = "Une erreur est survenue lors de la connexion. Veuillez réessayer.";
+            Logger.LogError(ex, "Erreur lors de la connexion");
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private async Task Logout()
+    {
+        await AuthService.LogoutAsync();
+        StateHasChanged();
+    }
+
+    public class VerificationModel
+    {
+        public string Matricule { get; set; } = string.Empty;
+    }
+
+    public class LoginForm
+    {
+        public string Matricule { get; set; } = string.Empty;
     }
 }
