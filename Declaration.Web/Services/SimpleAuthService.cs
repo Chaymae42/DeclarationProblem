@@ -12,6 +12,9 @@ public class SimpleAuthService
     private readonly IJSRuntime _jsRuntime;
     private PersonDto? _currentUser;
     private bool _isAuthenticated = false;
+    private Timer? _inactivityTimer;
+    private DateTime _lastActivity = DateTime.UtcNow;
+    private readonly TimeSpan _inactivityTimeout = TimeSpan.FromMinutes(15); // 15 minutes
 
     public SimpleAuthService(Declaration.Web.ApiClient.ApiClient apiClient, ILogger<SimpleAuthService> logger, IJSRuntime jsRuntime)
     {
@@ -73,6 +76,10 @@ public class SimpleAuthService
             // Authentification réussie
             _currentUser = person;
             _isAuthenticated = true;
+            _lastActivity = DateTime.UtcNow;
+            
+            // Démarrer le timer d'inactivité
+            StartInactivityTimer();
 
             // Sauvegarder dans localStorage
             await _jsRuntime.InvokeVoidAsync("localStorage.setItem", "auth_matricule", matricule);
@@ -93,6 +100,10 @@ public class SimpleAuthService
     public async Task LogoutAsync()
     {
         _logger.LogInformation("Déconnexion de l'utilisateur: {UserName}", _currentUser?.FullName);
+        
+        // Arrêter le timer d'inactivité
+        StopInactivityTimer();
+        
         _currentUser = null;
         _isAuthenticated = false;
         
@@ -139,5 +150,45 @@ public class SimpleAuthService
         {
             _logger.LogError(ex, "Erreur lors de la configuration de la déconnexion automatique");
         }
+    }
+
+    // Méthodes pour la gestion de l'inactivité
+    public void UpdateActivity()
+    {
+        _lastActivity = DateTime.UtcNow;
+        _logger.LogDebug("🔄 Activité utilisateur mise à jour: {LastActivity}", _lastActivity);
+    }
+
+    public void StartInactivityTimer()
+    {
+        if (_isAuthenticated)
+        {
+            _inactivityTimer?.Dispose();
+            _inactivityTimer = new Timer(CheckInactivity, null, _inactivityTimeout, _inactivityTimeout);
+            _logger.LogInformation("⏰ Timer d'inactivité démarré - Déconnexion après {Minutes} minutes", _inactivityTimeout.TotalMinutes);
+        }
+    }
+
+    public void StopInactivityTimer()
+    {
+        _inactivityTimer?.Dispose();
+        _inactivityTimer = null;
+        _logger.LogInformation("⏹️ Timer d'inactivité arrêté");
+    }
+
+    private async void CheckInactivity(object? state)
+    {
+        var timeSinceLastActivity = DateTime.UtcNow - _lastActivity;
+        
+        if (timeSinceLastActivity >= _inactivityTimeout)
+        {
+            _logger.LogWarning("⏰ Déconnexion automatique - Inactivité de {Minutes} minutes", timeSinceLastActivity.TotalMinutes);
+            await LogoutAsync();
+        }
+    }
+
+    public void Dispose()
+    {
+        _inactivityTimer?.Dispose();
     }
 }
